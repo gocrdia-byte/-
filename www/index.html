@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Захист прав дитини · Дніпропетровська область</title>
+<style>
+  :root{color-scheme:light}
+  body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1d1d1f;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  header{background:#1f4e79;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:1}
+  header h1{font-size:17px;margin:0}
+  nav{display:flex;gap:6px;padding:10px 12px;overflow-x:auto}
+  nav button{border:0;border-radius:16px;padding:8px 14px;background:#dde3ea;white-space:nowrap;cursor:pointer;font-size:14px}
+  nav button.on{background:#1f4e79;color:#fff}
+  main{padding:0 12px 40px}
+  .card{background:#fff;border-radius:10px;padding:12px 14px;margin:8px 0;box-shadow:0 1px 2px rgba(0,0,0,.08);color:inherit;text-decoration:none;cursor:pointer;display:block}
+  .card small{color:#667;display:block;margin-top:4px}
+  .call{display:inline-block;margin-top:6px;color:#1f4e79;font-weight:600;text-decoration:none}
+  .crumb{font-size:14px;color:#556;margin:8px 4px}
+  .crumb a{color:#1f4e79;cursor:pointer;text-decoration:none}
+  .status{font-size:14px;color:#667;padding:8px 4px}
+  .updated{font-size:12px;color:#889;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<header><h1>Захист прав дитини · Дніпропетровська область</h1></header>
+<nav id="tabs"></nav>
+<main id="view"><p class="status">Завантаження…</p></main>
+
+<script>
+// ===== НАЛАШТУВАННЯ =====
+// У Google Таблиці: Файл → Опублікувати в інтернеті → для кожного аркуша окремо, формат CSV.
+// Вставте сюди посилання на кожен аркуш.
+const SHEETS = {
+  npa:      "ВСТАВТЕ_посилання_аркуш_НПА",
+  regions:  "ВСТАВТЕ_посилання_аркуш_Райони",
+  hromady:  "ВСТАВТЕ_посилання_аркуш_Громади",
+  contacts: "ВСТАВТЕ_посилання_аркуш_Контакти"
+};
+const CACHE_KEY = "dir_cache_v2";
+
+let DATA = null;
+let state = { tab: "npa", npaTopic: null, region: null, hromada: null };
+
+// ===== ДОПОМІЖНІ =====
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "onclick") el.onclick = v;
+    else el.setAttribute(k, v);
+  }
+  for (const c of children) el.append(c instanceof Node ? c : document.createTextNode(c ?? ""));
+  return el;
+}
+
+// Парсер CSV з лапками (Google Sheets віддає стандартний CSV)
+function parseCSV(s) {
+  const out = []; let row = [], f = "", q = false;
+  s = s.replace(/^\uFEFF/, "");
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); out.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f || row.length) { row.push(f); out.push(row); }
+  return out;
+}
+
+function toObjects(text) {
+  const [head = [], ...rows] = parseCSV(text);
+  return rows
+    .filter(r => r.some(c => c.trim()))
+    .map(r => Object.fromEntries(head.map((k, i) => [k.trim(), (r[i] || "").trim()])));
+}
+
+// ===== ДАНІ =====
+async function fetchText(url) {
+  const r = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.text();
+}
+
+function buildData(npaRows, regRows, hromRows, contRows) {
+  const npa = npaRows
+    .map(r => ({ topic: r["Сфера"], title: r["Назва"], number: r["Номер"], url: r["Посилання"] }))
+    .filter(n => n.title && n.url);
+
+  const regions = regRows.map(r => ({ id: r["ID"], name: r["Назва"], hromady: [] }));
+  const regById = Object.fromEntries(regions.map(r => [r.id, r]));
+
+  const hromById = {};
+  for (const r of hromRows) {
+    const g = { id: r["ID"], name: r["Назва"], contacts: [] };
+    hromById[g.id] = g;
+    regById[r["Район_ID"]]?.hromady.push(g);
+  }
+
+  for (const r of contRows) {
+    hromById[r["Громада_ID"]]?.contacts.push({
+      name: r["Установа"], phone: r["Телефон"], note: r["Примітка"]
+    });
+  }
+
+  return { npa, regions };
+}
+
+async function loadData() {
+  try {
+    const [npaT, regT, hromT, contT] = await Promise.all(
+      ["npa", "regions", "hromady", "contacts"].map(k => fetchText(SHEETS[k]))
+    );
+    const data = buildData(toObjects(npaT), toObjects(regT), toObjects(hromT), toObjects(contT));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...data, savedAt: new Date().toISOString() }));
+    return { data, offline: false };
+  } catch (e) {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) return { data: JSON.parse(cached), offline: true };
+    throw e;
+  }
+}
+
+// ===== ІНТЕРФЕЙС =====
+function renderTabs() {
+  const tabs = [["npa", "Нормативні акти"], ["regions", "Райони та громади"]];
+  document.getElementById("tabs").replaceChildren(
+    ...tabs.map(([id, label]) =>
+      h("button", {
+        class: state.tab === id ? "on" : "",
+        onclick: () => {
+          state.tab = id; state.npaTopic = null; state.region = null; state.hromada = null; render();
+        }
+      }, label))
+  );
+}
+
+function npaView() {
+  const v = document.getElementById("view");
+  const topics = [...new Set(DATA.npa.map(n => n.topic))];
+
+  if (!state.npaTopic) {
+    v.replaceChildren(
+      h("p", { class: "crumb" }, "Оберіть сферу:"),
+      ...topics.map(t => h("div", { class: "card", onclick: () => { state.npaTopic = t; render(); } }, t))
+    );
+    return;
+  }
+
+  v.replaceChildren(
+    h("p", { class: "crumb" },
+      h("a", { onclick: () => { state.npaTopic = null; render(); } }, "← Сфери"),
+      " / " + state.npaTopic),
+    ...DATA.npa.filter(n => n.topic === state.npaTopic).map(n =>
+      h("a", { class: "card", href: n.url, target: "_blank", rel: "noopener" },
+        n.title, h("small", {}, n.number ? "№ " + n.number : "")))
+  );
+}
+
+function regionsView() {
+  const v = document.getElementById("view");
+
+  if (!state.region) {
+    v.replaceChildren(
+      h("p", { class: "crumb" }, "Оберіть район:"),
+      ...DATA.regions.map(r => h("div", { class: "card", onclick: () => { state.region = r.id; render(); } }, r.name))
+    );
+    return;
+  }
+
+  const r = DATA.regions.find(x => x.id === state.region);
+
+  if (!state.hromada) {
+    v.replaceChildren(
+      h("p", { class: "crumb" },
+        h("a", { onclick: () => { state.region = null; render(); } }, "← Райони"), " / " + r.name),
+      ...r.hromady.map(g => h("div", { class: "card", onclick: () => { state.hromada = g.id; render(); } }, g.name))
+    );
+    return;
+  }
+
+  const g = r.hromady.find(x => x.id === state.hromada);
+  v.replaceChildren(
+    h("p", { class: "crumb" },
+      h("a", { onclick: () => { state.region = null; state.hromada = null; render(); } }, "← Райони"), " / ",
+      h("a", { onclick: () => { state.hromada = null; render(); } }, r.name),
+      " / " + g.name),
+    ...(g.contacts.length
+      ? g.contacts.map(c =>
+          h("div", { class: "card" },
+            c.name, h("small", {}, c.note || ""),
+            c.phone ? h("a", { class: "call", href: "tel:" + c.phone.replace(/[^+\d]/g, "") }, "📞 " + c.phone) : ""))
+      : [h("p", { class: "status" }, "Контакти ще не додано.")])
+  );
+}
+
+function render() {
+  renderTabs();
+  if (state.tab === "npa") npaView();
+  else regionsView();
+}
+
+(async function init() {
+  try {
+    const { data, offline } = await loadData();
+    DATA = data;
+    render();
+    if (offline) {
+      document.querySelector("main").append(h("p", { class: "updated" }, "Офлайн: показано збережені дані"));
+    }
+  } catch (e) {
+    document.getElementById("view").replaceChildren(
+      h("p", { class: "status" }, "Немає з'єднання і немає збережених даних. Спробуйте пізніше.")
+    );
+  }
+})();
+</script>
+</body>
+</html>

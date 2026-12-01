@@ -1,0 +1,8 @@
+{
+  "appId": "ua.example.childprotection",
+  "appName": "Захист прав дитини",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
