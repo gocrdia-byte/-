@@ -11,7 +11,7 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:Montserrat,system-ui,sans-serif;color:var(--text);background:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 header{background:var(--deep);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#8700FF,#FF2936) 1}
-header .logo{height:44px;width:auto}
+header .logo{height:52px;width:auto;max-width:78%}
 header .oblast{height:40px;width:auto;margin-left:auto;background:#fff;border-radius:6px;padding:3px}
 header .t{font-weight:700;font-size:16px;line-height:1.2}
 header .s{font-weight:300;font-size:12px;opacity:.85}
@@ -51,16 +51,20 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
 .status{font-size:14px;color:var(--muted);padding:8px 4px}
 .tag{display:inline-block;background:var(--lilac2);color:var(--deep);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:600;margin-top:6px}
 .sec{border-top:1px solid var(--line);margin-top:18px;padding-top:4px}
+.legal{border-top:1px solid var(--line);padding:14px 16px 28px;font-size:12px;color:var(--muted);text-align:center;line-height:1.6;max-width:720px;margin:0 auto}
+.legal .links a{color:var(--deep);font-weight:600;cursor:pointer;text-decoration:none}
+.docp{font-size:13.5px;line-height:1.6;margin:8px 4px}
+.docp.hd{font-weight:700;color:var(--deep);margin-top:14px}
 </style>
 </head>
 <body>
 <header>
-  <img class="logo" src="logo.png" alt="ГС «ЦСІ»" onerror="this.style.display='none'">
-  <div><div class="t">Безпечне дитинство</div><div class="s">Єдина довідково-інформаційна система</div></div>
+  <img class="logo" src="logo_wordmark.png" alt="Безпечне дитинство — Громадська спілка ЦСІ" onerror="this.style.display='none'">
   <img class="oblast" src="logo-oblast.png" alt="Служба у справах дітей ДОДА" onerror="this.style.display='none'">
 </header>
 <nav id="tabs"></nav>
 <main id="view"><p class="status">Завантаження…</p></main>
+<footer class="legal"><div>© 2026 Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ». Усі права захищено. ЄДРПОУ 46080244.</div><div class="links"><a onclick="openDoc('pol')">Положення</a> · <a onclick="openDoc('ofe')">Оферта</a> · <a onclick="openDoc('pri')">Політика конфіденційності</a></div></footer>
 
 <script>
 // ===== НАЛАШТУВАННЯ =====
@@ -197,7 +201,8 @@ const CHAPTERS = [
 
 // ===== СТАН =====
 let DATA = null;
-let state = { tab: "emg", npaTopic: null, region: null, hromada: null, chapter: null };
+let state = { tab: "emg", npaTopic: null, region: null, hromada: null, chapter: null, docId: null };
+function openDoc(id) { state.docId = id; state.tab = "about"; render(); window.scrollTo(0, 0); }
 
 // ===== ДОПОМІЖНІ =====
 function h(tag, props = {}, ...children) {
@@ -458,8 +463,14 @@ function aboutView() {
   document.getElementById("view").replaceChildren(
     h("h2", {}, "Про систему"),
     h("div", { class: "card" }, h("b", {}, "Єдина довідково-інформаційна система «Безпечне дитинство»"),
-      h("small", {}, "Видається від імені " + ADMIN.name),
-      h("small", {}, "У співпраці зі Службою у справах дітей Дніпропетровської обласної державної адміністрації")),
+      h("small", {}, "Видається від імені " + ADMIN.name + " (ЄДРПОУ 46080244)."),
+      h("small", {}, "У співпраці зі Службою у справах дітей Дніпропетровської обласної державної адміністрації на підставі меморандуму про співпрацю."),
+      h("small", {}, "Система має інформаційно-довідковий і роз’яснювальний характер. Не є державним реєстром, службою екстреної допомоги чи органом влади, не розглядає повідомлень і не замінює тексти нормативних актів.")),
+    h("div", { class: "card" }, h("b", {}, "Правові документи"),
+      h("small", {}, "Положення про Систему, публічна оферта та політика конфіденційності."),
+      h("a", { class: "call", onclick: () => openDoc("pol") }, "Положення про Систему"),
+      h("a", { class: "call", onclick: () => openDoc("ofe") }, "Публічна оферта"),
+      h("a", { class: "call", onclick: () => openDoc("pri") }, "Політика конфіденційності")),
     h("div", { class: "card" }, h("b", {}, "Технічний адміністратор"), h("small", {}, ADMIN.name),
       h("a", { class: "call", href: "mailto:" + ADMIN.email }, "✉ " + ADMIN.email),
       h("a", { class: "call", href: "tel:" + ADMIN.phone }, "📞 " + ADMIN.phoneShow)),
@@ -473,8 +484,17 @@ function aboutView() {
   );
 }
 
+function docView() {
+  const d = DOCS.find(x => x.id === state.docId);
+  document.getElementById("view").replaceChildren(
+    h("p", { class: "crumb" }, h("a", { onclick: () => { state.docId = null; render(); } }, "← Про систему")),
+    h("h2", {}, d.title),
+    ...d.blocks.map(b => h("p", { class: b.t === "h" ? "docp hd" : "docp" }, b.x)));
+}
+
 function render() {
   renderTabs();
+  if (state.docId) return docView();
   if (state.tab === "forms") return window.formsView();
   if (state.tab === "emg") return emgView();
   if (state.tab === "alg") return algView();
@@ -500,5 +520,6 @@ function render() {
 })();
 </script>
 <script src="forms.js"></script>
+<script src="docs.js"></script>
 </body>
 </html>
