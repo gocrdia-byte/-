@@ -8,9 +8,21 @@ const FIXED_RECIPIENTS = [
   { name: "Головне управління Національної соціальної сервісної служби у Дніпропетровській області", email: "info@dp.nssu.gov.ua" }
 ];
 
+// Адреса таблиці-журналу (Google Apps Script). Порожній рядок — журнал не веде.
+const LOG_URL = "https://script.google.com/macros/s/AKfycbxicWVVk5lTVFuIXfFFpyInc8Yh50j4MLUmV2kcCIEetPewfQn5Tmty413CIHyE4H1H/exec";
+
+const CONSENT = [
+  "Я розумію, що Система не надсилає підготовлений документ жодному органу і що я маю подати його самостійно.",
+  "Я розумію, що підготовка документа в Системі не є зверненням до органу та не гарантує вжиття заходів.",
+  "Я розумію, що дані, які я вношу до документа, залишаються на моєму пристрої, а Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ» їх не отримує.",
+  "Мені відомо, що за завідомо неправдиве повідомлення про вчинення кримінального правопорушення передбачена відповідальність згідно зі статтею 383 Кримінального кодексу України.",
+  "Я не буду оприлюднювати документ і персональні дані дитини у відкритому доступі.",
+  "У разі безпосередньої небезпеки для дитини я негайно зателефоную за номерами екстреної допомоги."
+];
+
 const CAT_POLICE = "Поліція";
 const CAT_SERVICE = "Служба у справах дітей";
-const CAT_OTHER = ["Освіта", "Соціальний захист", "Інші суб’єкти"];
+const CAT_OTHER = ["Освіта", "Соціальний захист", "Охорона здоров’я", "Інші суб’єкти"];
 
 const CHILD_STATUS = ["Дитина з інвалідністю", "Дитина-сирота", "Дитина, позбавлена батьківського піклування"];
 const SIGNS = ["Тілесні ушкодження", "Страх, уникання контакту", "Розповіді про образи або тиск"];
@@ -29,7 +41,7 @@ const SCENARIOS = {
 let FS = freshState();
 function freshState() {
   return { view: "menu", scenario: null, pick: "region", regionId: null, hromadaId: null,
-           instId: "", instOther: "", values: {}, error: "", stage1Done: false, stage2Done: false };
+           instId: "", instOther: "", district: "", values: {}, error: "", stage1Done: false, stage2Done: false, consent: [] };
 }
 
 // Стилі розділу додаються з цього файлу
@@ -73,10 +85,16 @@ function fsHromadaCtx() {
   }
   return null;
 }
+// Контакти громади: загальні (без району) + контакти обраного району міста
 function fsContacts(cats) {
   const ctx = fsHromadaCtx();
   if (!ctx) return [];
-  return ctx.hromada.contacts.filter(c => cats.includes(c.cat));
+  return ctx.hromada.contacts.filter(c => cats.includes(c.cat) && (!c.district || c.district === FS.district));
+}
+function fsDistricts() {
+  const ctx = fsHromadaCtx();
+  if (!ctx) return [];
+  return [...new Set(ctx.hromada.contacts.map(c => c.district).filter(Boolean))];
 }
 function fsInstitutionName() {
   if (FS.instId === "other") return FS.instOther.trim();
@@ -144,6 +162,7 @@ function fsDoc1() {
     h("h3", {}, "ПОВІДОМЛЕННЯ про виявлений випадок насильства або жорстокого поводження з дитиною"),
     fsLine("Дата події або виявлення", fsVal(v.event_date)),
     fsLine("Громада", ctx ? ctx.hromada.name : "________________"),
+    ...(FS.district ? [fsLine("Район міста", FS.district)] : []),
     fsLine("Місце виявлення", FS.scenario === "A"
       ? "у закладі, установі чи організації: " + fsVal(fsInstitutionName())
       : "поза закладом"),
@@ -168,27 +187,59 @@ function fsDoc2() {
 }
 
 // ----- PDF і відправка -----
-function fsLoadPdfLib() {
-  if (typeof html2pdf !== "undefined") return Promise.resolve();
+// Завантаження зовнішньої бібліотеки за потреби
+function fsLoadScript(url, ready) {
   return new Promise((resolve, reject) => {
+    if (ready()) return resolve();
     const sc = document.createElement("script");
-    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js";
-    sc.onload = resolve;
+    sc.src = url;
+    sc.onload = () => ready() ? resolve() : reject(new Error("бібліотека PDF не ініціалізувалась"));
     sc.onerror = () => reject(new Error("не вдалося завантажити бібліотеку PDF, перевірте інтернет"));
     document.head.append(sc);
   });
 }
+
+// Створення PDF з тексту документа. Українські літери — через вбудований шрифт DejaVu.
 async function fsMakePdf(node) {
-  await fsLoadPdfLib();
-  const opt = {
-    margin: [12, 14, 12, 14],
-    image: { type: "jpeg", quality: 0.95 },
-    html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+  await fsLoadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => !!(window.jspdf && window.jspdf.jsPDF));
+  const fr = await fetch("fonts/DejaVuSans.ttf");
+  if (!fr.ok) throw new Error("не знайдено файл шрифту fonts/DejaVuSans.ttf");
+  const bytes = new Uint8Array(await fr.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  doc.addFileToVFS("DejaVuSans.ttf", btoa(bin));
+  doc.addFont("DejaVuSans.ttf", "DejaVu", "normal");
+  doc.setFont("DejaVu", "normal");
+
+  const LEFT = 15, WIDTH = 180, BOTTOM = 280;
+  let y = 18;
+  const write = (text, size, center) => {
+    doc.setFontSize(size);
+    const lh = size * 0.36 + 1.8;
+    for (const ln of doc.splitTextToSize(text, WIDTH)) {
+      if (y > BOTTOM) { doc.addPage(); doc.setFont("DejaVu", "normal"); doc.setFontSize(size); y = 18; }
+      if (center) doc.text(ln, 105, y, { align: "center" }); else doc.text(ln, LEFT, y);
+      y += lh;
+    }
+    y += 1.5;
   };
-  const uri = await html2pdf().set(opt).from(node).outputPdf("datauristring");
-  return uri.split(",")[1];
+
+  for (const el of node.children) {
+    const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+    if (!t) continue;
+    const cls = el.className || "";
+    if (el.tagName === "H3") write(t, 12, true);
+    else if (el.tagName === "H4") write(t, 10.5, false);
+    else if (cls.includes("ref") || cls.includes("cap")) write(t, 8.5, false);
+    else write(t, 10, false);
+  }
+
+  return doc.output("datauristring").split(",")[1];
 }
+
 async function fsShare(base64, name, title) {
   const C = window.Capacitor;
   if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Filesystem && C.Plugins.Share) {
@@ -209,7 +260,10 @@ async function fsSendStage(n) {
   FS.error = "";
   try {
     const node = document.getElementById(n === 1 ? "fs-doc1" : "fs-doc2");
+    const chars = (node.textContent || "").replace(/\s+/g, "").length;
     const base64 = await fsMakePdf(node);
+    const kb = Math.round(base64.length * 0.75 / 1024);
+    FS.info = "Діагностика: у документі " + chars + " символів, розмір PDF " + kb + " КБ.";
     const name = (n === 1 ? "Етап1_повідомлення_" : "Етап2_заклад_") + Date.now() + ".pdf";
     await fsShare(base64, name, n === 1 ? "Повідомлення про насильство щодо дитини" : "Повідомлення закладу");
     if (n === 1) FS.stage1Done = true; else FS.stage2Done = true;
@@ -256,6 +310,7 @@ function fsFieldsSpec() {
 function fsMissing() {
   const miss = [];
   if (!FS.hromadaId) miss.push("громада");
+  if (fsDistricts().length && !FS.district) miss.push("район міста");
   if (FS.scenario === "A") {
     if (!FS.instId) miss.push("заклад, де виявлено насильство");
     if (FS.instId === "other" && !FS.instOther.trim()) miss.push("назва закладу");
@@ -300,6 +355,18 @@ function fsField(f) {
     wrap.append(inp);
   }
   return wrap;
+}
+
+function fsDistrictBlock(districts) {
+  const sel = h("select", { class: "fin" });
+  sel.append(h("option", { value: "" }, "— оберіть район міста —"));
+  for (const d of districts) sel.append(h("option", { value: d }, d));
+  sel.value = FS.district;
+  sel.onchange = () => { FS.district = sel.value; FS.instId = ""; render(); };
+  return h("div", { class: "fld" },
+    h("label", { class: "fl-label" }, "Район міста *"),
+    h("div", { class: "note", style: "margin:2px 4px 6px" }, "У цій громаді є районний поділ. Оберіть район, щоб підтягнулися поліція, служба і заклади району."),
+    sel);
 }
 
 function fsInstitutionBlock() {
@@ -361,25 +428,56 @@ function fsRegionView(v) {
       h("a", { onclick: () => { FS = freshState(); render(); } }, "← Меню"), " / ",
       h("a", { onclick: () => { FS.pick = "region"; render(); } }, "Райони"), " / " + r.name),
     h("h2", {}, "Оберіть громаду"),
-    ...r.hromady.map(g => h("div", { class: "sc", onclick: () => { FS.hromadaId = g.id; FS.view = "form"; render(); } }, h("b", {}, g.name))));
+    ...r.hromady.map(g => h("div", { class: "sc", onclick: () => { FS.hromadaId = g.id; FS.district = ""; FS.instId = ""; FS.view = "form"; render(); } }, h("b", {}, g.name))));
+}
+
+function fsConsentBlock() {
+  const box = h("div", { class: "stage" }, h("b", {}, "Підтвердіть кожен пункт"));
+  CONSENT.forEach((t, i) => {
+    const cb = h("input", { type: "checkbox" });
+    cb.checked = FS.consent.includes(i);
+    cb.onchange = () => {
+      const set = new Set(FS.consent);
+      cb.checked ? set.add(i) : set.delete(i);
+      FS.consent = [...set];
+      render();
+    };
+    box.append(h("label", { class: "chk" }, cb, (i + 1) + ". " + t));
+  });
+  box.append(h("small", {}, "Кнопка «Продовжити» активна лише після відмітки всіх пунктів. Факт відмітки фіксується анонімно: дата і час, без ваших персональних даних."));
+  return box;
+}
+
+async function fsLog() {
+  if (!LOG_URL) return;
+  try {
+    await fetch(LOG_URL, { method: "POST", mode: "no-cors",
+      body: JSON.stringify({ ts: new Date().toISOString(), scenario: FS.scenario, consent: CONSENT.length, version: "1.0" }) });
+  } catch (e) { /* журнал не повинен блокувати роботу */ }
 }
 
 function fsFormView(v) {
   const ctx = fsHromadaCtx();
   const spec = fsFieldsSpec();
+  const allChecked = FS.consent.length === CONSENT.length;
   v.replaceChildren(
     h("p", { class: "crumb" },
       h("a", { onclick: () => { FS.view = "region"; FS.pick = "hromada"; render(); } }, "← Громада"), " / " + (ctx ? ctx.hromada.name : "")),
     h("h2", {}, SCENARIOS[FS.scenario].title),
     fsNote(),
     FS.error ? h("div", { class: "err" }, FS.error) : "",
+    ...(fsDistricts().length ? [fsDistrictBlock(fsDistricts())] : []),
     ...(FS.scenario === "A" ? [fsInstitutionBlock()] : []),
     ...spec.map(s => h("div", {}, h("h3", {}, s.title), ...s.fields.map(fsField))),
-    h("button", { class: "btn", onclick: () => {
+    fsConsentBlock(),
+    h("button", { class: "btn", disabled: allChecked ? null : "disabled", onclick: async () => {
       const miss = fsMissing();
       if (miss.length) { FS.error = "Заповніть обов’язкові поля: " + miss.join(", "); render(); return; }
-      FS.error = ""; FS.view = "preview"; render();
-    }}, "Переглянути документи")
+      if (!allChecked) { FS.error = "Підтвердіть усі пункти, щоб продовжити."; render(); return; }
+      FS.error = "";
+      await fsLog();
+      FS.view = "preview"; render();
+    }}, "Продовжити")
   );
 }
 
@@ -391,6 +489,12 @@ function fsPreviewView(v) {
     h("p", { class: "crumb" }, h("a", { onclick: () => { FS.view = "form"; render(); } }, "← Редагувати"), " / Перегляд"),
     h("h2", {}, "Перегляд документів"),
     fsNote(),
+    h("div", { class: "stage" },
+      h("b", {}, "Що далі"),
+      h("small", {}, "1. Перевірте документ. Потім натисніть «Сформувати PDF і надіслати»."),
+      h("small", {}, "2. Підпишіть документ одним зі способів: роздрукуйте, підпишіть і сфотографуйте або відскануйте; або підпишіть електронним ключем на сайті Центрального засвідчувального органу (czo.gov.ua/sign): натисніть «Підписати документ», оберіть спосіб підписання, завантажте файл, підпишіть і збережіть; або підпишіть через Дію (diia.gov.ua/services/pidpisannya-dokumentiv)."),
+      h("small", {}, "3. Надішліть підписаний файл на адреси з етапів вище з офіційної пошти закладу.")),
+    FS.info ? h("div", { class: "note" }, FS.info) : "",
     FS.error ? h("div", { class: "err" }, FS.error) : "",
     h("div", { class: "stage" },
       h("b", {}, "Етап 1. Поліція, служба та органи"),
