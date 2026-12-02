@@ -77,9 +77,15 @@ function toObjects(text) {
 
 // ===== ДАНІ =====
 async function fetchText(url) {
-  const r = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
-  if (!r.ok) throw new Error("HTTP " + r.status);
-  return r.text();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const r = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store", signal: ctrl.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.text();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function buildData(npaRows, regRows, hromRows, contRows) {
@@ -92,4 +98,128 @@ function buildData(npaRows, regRows, hromRows, contRows) {
 
   const hromById = {};
   for (const r of hromRows) {
-    const g = { id: r["ID"], name:
+    const g = { id: r["ID"], name: r["Назва"], contacts: [] };
+    hromById[g.id] = g;
+    regById[r["Район_ID"]]?.hromady.push(g);
+  }
+
+  for (const r of contRows) {
+    hromById[r["Громада_ID"]]?.contacts.push({
+      name: r["Установа"], phone: r["Телефон"], note: r["Примітка"]
+    });
+  }
+
+  return { npa, regions };
+}
+
+async function loadData() {
+  try {
+    const [npaT, regT, hromT, contT] = await Promise.all(
+      ["npa", "regions", "hromady", "contacts"].map(k => fetchText(SHEETS[k]))
+    );
+    const data = buildData(toObjects(npaT), toObjects(regT), toObjects(hromT), toObjects(contT));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...data, savedAt: new Date().toISOString() }));
+    return { data, offline: false };
+  } catch (e) {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) return { data: JSON.parse(cached), offline: true };
+    throw e;
+  }
+}
+
+// ===== ІНТЕРФЕЙС =====
+function renderTabs() {
+  const tabs = [["npa", "Нормативні акти"], ["regions", "Райони та громади"]];
+  document.getElementById("tabs").replaceChildren(
+    ...tabs.map(([id, label]) =>
+      h("button", {
+        class: state.tab === id ? "on" : "",
+        onclick: () => {
+          state.tab = id; state.npaTopic = null; state.region = null; state.hromada = null; render();
+        }
+      }, label))
+  );
+}
+
+function npaView() {
+  const v = document.getElementById("view");
+  const topics = [...new Set(DATA.npa.map(n => n.topic))];
+
+  if (!state.npaTopic) {
+    v.replaceChildren(
+      h("p", { class: "crumb" }, "Оберіть сферу:"),
+      ...topics.map(t => h("div", { class: "card", onclick: () => { state.npaTopic = t; render(); } }, t))
+    );
+    return;
+  }
+
+  v.replaceChildren(
+    h("p", { class: "crumb" },
+      h("a", { onclick: () => { state.npaTopic = null; render(); } }, "← Сфери"),
+      " / " + state.npaTopic),
+    ...DATA.npa.filter(n => n.topic === state.npaTopic).map(n =>
+      h("a", { class: "card", href: n.url, target: "_blank", rel: "noopener" },
+        n.title, h("small", {}, n.number ? "№ " + n.number : "")))
+  );
+}
+
+function regionsView() {
+  const v = document.getElementById("view");
+
+  if (!state.region) {
+    v.replaceChildren(
+      h("p", { class: "crumb" }, "Оберіть район:"),
+      ...DATA.regions.map(r => h("div", { class: "card", onclick: () => { state.region = r.id; render(); } }, r.name))
+    );
+    return;
+  }
+
+  const r = DATA.regions.find(x => x.id === state.region);
+
+  if (!state.hromada) {
+    v.replaceChildren(
+      h("p", { class: "crumb" },
+        h("a", { onclick: () => { state.region = null; render(); } }, "← Райони"), " / " + r.name),
+      ...r.hromady.map(g => h("div", { class: "card", onclick: () => { state.hromada = g.id; render(); } }, g.name))
+    );
+    return;
+  }
+
+  const g = r.hromady.find(x => x.id === state.hromada);
+  v.replaceChildren(
+    h("p", { class: "crumb" },
+      h("a", { onclick: () => { state.region = null; state.hromada = null; render(); } }, "← Райони"), " / ",
+      h("a", { onclick: () => { state.hromada = null; render(); } }, r.name),
+      " / " + g.name),
+    ...(g.contacts.length
+      ? g.contacts.map(c =>
+          h("div", { class: "card" },
+            c.name, h("small", {}, c.note || ""),
+            c.phone ? h("a", { class: "call", href: "tel:" + c.phone.replace(/[^+\d]/g, "") }, "📞 " + c.phone) : ""))
+      : [h("p", { class: "status" }, "Контакти ще не додано.")])
+  );
+}
+
+function render() {
+  renderTabs();
+  if (state.tab === "npa") npaView();
+  else regionsView();
+}
+
+(async function init() {
+  try {
+    const { data, offline } = await loadData();
+    DATA = data;
+    render();
+    if (offline) {
+      document.querySelector("main").append(h("p", { class: "updated" }, "Офлайн: показано збережені дані"));
+    }
+  } catch (e) {
+    document.getElementById("view").replaceChildren(
+      h("p", { class: "status" }, "Помилка: " + e.message)
+    );
+  }
+})();
+</script>
+</body>
+</html>
