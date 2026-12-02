@@ -1,51 +1,38 @@
-// ===== РОЗДІЛ «ФОРМИ» =====
-// Дані форми живуть тільки в пам'яті телефона під час роботи і не зберігаються на сервері.
-// У журналі зберігаються лише номер, дата і статус, без імен і опису.
+// ===== РОЗДІЛ «ПОВІДОМЛЕННЯ ПРО НАСИЛЬСТВО» =====
+// Дані заповнюються і зберігаються тільки в пам’яті телефона під час роботи.
+// Після відправки дані очищаються. Журналу в застосунку немає.
 
-const FORMS_LIST = [{
-  id: "f658-1",
-  title: "Типова форма первинного повідомлення про підозру на випадок насильства щодо дитини",
-  basis: "Додаток 1 до Типової програми (постанова КМУ № 658 від 04.06.2025)",
-  sections: [
-    { title: "Заклад та дата", fields: [
-      { k: "institution", label: "Найменування закладу / суб’єкта", type: "text", req: true },
-      { k: "event_date", label: "Дата події або виявлення", type: "text", hint: "у форматі ДД.ММ.РРРР", req: true }
-    ]},
-    { title: "1. Інформація про дитину", fields: [
-      { k: "child_last", label: "Прізвище", type: "text" },
-      { k: "child_first", label: "Ім’я", type: "text" },
-      { k: "child_mid", label: "По батькові (за наявності)", type: "text" },
-      { k: "child_age", label: "Вік дитини", type: "text" },
-      { k: "child_status", label: "Соціальний статус (за потреби)", type: "checks",
-        opts: ["Дитина з інвалідністю", "Дитина-сирота", "Дитина, позбавлена батьківського піклування"] }
-    ]},
-    { title: "2. Інформація про особу, яка повідомляє", fields: [
-      { k: "rep_last", label: "Прізвище", type: "text", req: true },
-      { k: "rep_first", label: "Ім’я", type: "text", req: true },
-      { k: "rep_mid", label: "По батькові (за наявності)", type: "text" },
-      { k: "rep_pos", label: "Найменування посади", type: "text", req: true },
-      { k: "rep_phone", label: "Контактний номер телефону", type: "text", req: true },
-      { k: "desc", label: "Опис ситуації", type: "area", req: true,
-        hint: "Максимально докладно: що сталося, коли, де, хто був присутній" }
-    ]},
-    { title: "3. Ознаки насильства / поведінка дитини", fields: [
-      { k: "signs", label: "Ознаки", type: "checks",
-        opts: ["Тілесні ушкодження", "Страх, уникання контакту", "Розповіді про образи або тиск"] }
-    ]},
-    { title: "4. Вжиті заходи (на момент заповнення)", fields: [
-      { k: "measures", label: "Заходи", type: "checks",
-        opts: ["Поінформовано відповідальну особу закладу",
-               "Поінформовано батьків або інших законних представників",
-               "Поінформовано службу у справах дітей",
-               "Поінформовано уповноважений підрозділ Національної поліції"] }
-    ]}
-  ]
-}];
+// Постійні адресати (однакові для всієї країни або області). Адреси вносяться після уточнення.
+const FIXED_RECIPIENTS = [
+  { name: "Державна служба України у справах дітей", email: "info@dsusd.gov.ua" },
+  { name: "Головне управління Національної соціальної сервісної служби у Дніпропетровській області", email: "info@dp.nssu.gov.ua" }
+];
 
-const JOURNAL_KEY = "bezpechne_journal";
-let FS = { view: "list", formId: null, values: {}, error: "" };
+const CAT_POLICE = "Поліція";
+const CAT_SERVICE = "Служба у справах дітей";
+const CAT_OTHER = ["Освіта", "Соціальний захист", "Інші суб’єкти"];
 
-// Стилі розділу додаємо з цього файлу, щоб не змінювати основний CSS
+const CHILD_STATUS = ["Дитина з інвалідністю", "Дитина-сирота", "Дитина, позбавлена батьківського піклування"];
+const SIGNS = ["Тілесні ушкодження", "Страх, уникання контакту", "Розповіді про образи або тиск"];
+const MEASURES = [
+  "Поінформовано відповідальну особу закладу",
+  "Поінформовано батьків або інших законних представників",
+  "Поінформовано службу у справах дітей",
+  "Поінформовано уповноважений підрозділ Національної поліції"
+];
+
+const SCENARIOS = {
+  A: { title: "Насильство виявлено в закладі, установі чи організації", short: "У закладі" },
+  B: { title: "Насильство виявлено поза закладом", short: "Поза закладом" }
+};
+
+let FS = freshState();
+function freshState() {
+  return { view: "menu", scenario: null, pick: "region", regionId: null, hromadaId: null,
+           instId: "", instOther: "", values: {}, error: "", stage1Done: false, stage2Done: false };
+}
+
+// Стилі розділу додаються з цього файлу
 (function addFormsStyles() {
   const css = `
     .fld{margin:12px 0}
@@ -56,7 +43,7 @@ let FS = { view: "list", formId: null, values: {}, error: "" };
     .chk input{transform:scale(1.2);margin-right:8px}
     button.btn{width:100%;border:0;font:600 15px Montserrat,system-ui,sans-serif;cursor:pointer;display:block;text-align:center;background:#2A0051;color:#fff;border-radius:10px;padding:12px;margin:12px 0}
     button.btn.ghost{background:#EADCFF;color:#2A0051}
-    .doc{background:#fff;border:1px solid #E3DAF2;border-radius:6px;padding:18px;font-size:13px;line-height:1.5;color:#000}
+    .doc{background:#fff;border:1px solid #E3DAF2;border-radius:6px;padding:18px;font-size:13px;line-height:1.5;color:#000;margin:10px 0}
     .doc h3{font-size:14px;text-align:center;margin:14px 0}
     .doc h4{font-size:13px;margin:14px 0 4px}
     .doc .ref{font-size:10px;text-align:right;color:#444}
@@ -65,28 +52,226 @@ let FS = { view: "list", formId: null, values: {}, error: "" };
     .doc .dl{margin:3px 0}
     .doc .dv{font-weight:600}
     .err{background:#FFF6F7;border:1px solid #F6D0D4;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13.5px;color:#B0202A}
-    .jrow{background:#fff;border:1px solid #E3DAF2;border-left:4px solid #6E3FB3;border-radius:12px;padding:12px 14px;margin:8px 0}
-    .jrow small{display:block;color:#5E5673;font-size:12.5px;margin-top:3px}
-    .jdel{background:none;border:0;color:#B0202A;font:600 13px Montserrat,system-ui,sans-serif;padding:6px 0;cursor:pointer}
+    .stage{border-left:4px solid #6E3FB3;background:#F3EEFA;border-radius:10px;padding:12px 14px;margin:12px 0}
+    .stage b{color:#2A0051}
+    .stage small{display:block;font-size:13px;color:#5E5673;margin-top:4px;line-height:1.45}
+    .sc{background:#fff;border:1px solid #E3DAF2;border-left:4px solid #6E3FB3;border-radius:12px;padding:14px 16px;margin:9px 0;cursor:pointer}
+    .sc b{display:block;font-size:15px}
+    .sc small{display:block;color:#5E5673;font-size:13px;margin-top:4px;line-height:1.45}
   `;
   const st = document.createElement("style");
   st.textContent = css;
   document.head.append(st);
 })();
 
-function fsFormById(id) { return FORMS_LIST.find(f => f.id === id); }
-
-function fsJournal() {
-  try { return JSON.parse(localStorage.getItem(JOURNAL_KEY)) || []; } catch (e) { return []; }
+// ----- допоміжні -----
+function fsHromadaCtx() {
+  if (!DATA || !FS.hromadaId) return null;
+  for (const r of DATA.regions) {
+    const g = r.hromady.find(x => x.id === FS.hromadaId);
+    if (g) return { region: r, hromada: g };
+  }
+  return null;
 }
-function fsSaveJournal(arr) { localStorage.setItem(JOURNAL_KEY, JSON.stringify(arr)); }
+function fsContacts(cats) {
+  const ctx = fsHromadaCtx();
+  if (!ctx) return [];
+  return ctx.hromada.contacts.filter(c => cats.includes(c.cat));
+}
+function fsInstitutionName() {
+  if (FS.instId === "other") return FS.instOther.trim();
+  const c = fsContacts(CAT_OTHER).find(x => x.name === FS.instId);
+  return c ? c.name : "";
+}
+function fsInstitutionEmail() {
+  if (FS.instId === "other") return "";
+  const c = fsContacts(CAT_OTHER).find(x => x.name === FS.instId);
+  return c ? (c.email || "") : "";
+}
+function fsVal(x) { return (x && String(x).trim()) || "________________"; }
+function fsLine(label, value) {
+  return h("div", { class: "dl" }, label + ": ", h("span", { class: "dv" }, value));
+}
+function fsChecks(k, opts) {
+  const v = FS.values;
+  const sel = v[k] || [];
+  const rows = opts.map(o => h("div", { class: "dl" }, (sel.includes(o) ? "[X] " : "[  ] ") + o));
+  if (v[k + "_other"]) rows.push(h("div", { class: "dl" }, "[X] Інше: " + v[k + "_other"]));
+  return rows;
+}
+function fsName(a, b, c) {
+  return [a, b, c].filter(x => x && String(x).trim()).join(" ") || "________________";
+}
+function fsAddrRows(list) {
+  return list.map(r => h("div", { class: "dl" }, r.name + " — " + (r.email || "адресу уточнюється")));
+}
+function fsRecipientsStage1() {
+  const police = fsContacts([CAT_POLICE]).map(c => ({ name: c.name, email: c.email }));
+  const service = fsContacts([CAT_SERVICE]).map(c => ({ name: c.name, email: c.email }));
+  return [...police, ...service, ...FIXED_RECIPIENTS];
+}
 
+// Спільна частина даних для обох документів
+function fsBody() {
+  const v = FS.values;
+  return [
+    h("h4", {}, "1. Інформація про дитину"),
+    fsLine("Прізвище, ім’я, по батькові", fsName(v.child_last, v.child_first, v.child_mid)),
+    fsLine("Вік дитини", fsVal(v.child_age)),
+    h("div", { class: "dl" }, "Соціальний статус:"),
+    ...fsChecks("child_status", CHILD_STATUS),
+    h("h4", {}, "2. Особа, яка повідомляє"),
+    fsLine("Прізвище, ім’я, по батькові", fsName(v.rep_last, v.rep_first, v.rep_mid)),
+    fsLine("Найменування посади", fsVal(v.rep_pos)),
+    fsLine("Контактний телефон", fsVal(v.rep_phone)),
+    h("h4", {}, "3. Опис ситуації"),
+    h("div", { class: "dl" }, fsVal(v.desc)),
+    h("h4", {}, "4. Ознаки насильства / поведінка дитини"),
+    ...fsChecks("signs", SIGNS),
+    h("h4", {}, "5. Вжиті заходи"),
+    ...fsChecks("measures", MEASURES)
+  ];
+}
+
+// Документ етапу 1: лист до поліції, служби і двох постійних адресатів
+function fsDoc1() {
+  const v = FS.values;
+  const ctx = fsHromadaCtx();
+  return h("div", { class: "doc", id: "fs-doc1" },
+    h("div", { class: "ref" }, "Етап 1. Повідомлення органам"),
+    h("div", { class: "dl" }, "Кому:"),
+    ...fsAddrRows(fsRecipientsStage1()),
+    h("h3", {}, "ПОВІДОМЛЕННЯ про виявлений випадок насильства або жорстокого поводження з дитиною"),
+    fsLine("Дата події або виявлення", fsVal(v.event_date)),
+    fsLine("Громада", ctx ? ctx.hromada.name : "________________"),
+    fsLine("Місце виявлення", FS.scenario === "A"
+      ? "у закладі, установі чи організації: " + fsVal(fsInstitutionName())
+      : "поза закладом"),
+    ...fsBody(),
+    h("div", { class: "dl", style: "margin-top:20px" }, "Підпис: ______________   Дата: ____________")
+  );
+}
+
+// Документ етапу 2: типова форма для закладу, де виявлено насильство (лише сценарій А)
+function fsDoc2() {
+  const v = FS.values;
+  const inst = fsInstitutionName();
+  return h("div", { class: "doc", id: "fs-doc2" },
+    h("div", { class: "ref" }, "Додаток 1 до Типової програми (постанова КМУ № 658)"),
+    h("div", { class: "inst" }, fsVal(inst)),
+    h("div", { class: "cap" }, "(найменування закладу, установи, організації, де виявлено насильство)"),
+    h("h3", {}, "ТИПОВА ФОРМА первинного повідомлення про підозру на випадок насильства щодо дитини"),
+    fsLine("Дата події або виявлення", fsVal(v.event_date)),
+    ...fsBody(),
+    h("div", { class: "dl", style: "margin-top:20px" }, "Підпис: ______________   Дата: ____________")
+  );
+}
+
+// ----- PDF і відправка -----
+function fsLoadPdfLib() {
+  if (typeof html2pdf !== "undefined") return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js";
+    sc.onload = resolve;
+    sc.onerror = () => reject(new Error("не вдалося завантажити бібліотеку PDF, перевірте інтернет"));
+    document.head.append(sc);
+  });
+}
+async function fsMakePdf(node) {
+  await fsLoadPdfLib();
+  const opt = {
+    margin: [12, 14, 12, 14],
+    image: { type: "jpeg", quality: 0.95 },
+    html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+  };
+  const uri = await html2pdf().set(opt).from(node).outputPdf("datauristring");
+  return uri.split(",")[1];
+}
+async function fsShare(base64, name, title) {
+  const C = window.Capacitor;
+  if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Filesystem && C.Plugins.Share) {
+    await C.Plugins.Filesystem.writeFile({ path: name, data: base64, directory: "CACHE" });
+    const { uri } = await C.Plugins.Filesystem.getUri({ path: name, directory: "CACHE" });
+    await C.Plugins.Share.share({ title: title, text: title, files: [uri], dialogTitle: "Надіслати поштою" });
+    return "shared";
+  }
+  const a = document.createElement("a");
+  a.href = "data:application/pdf;base64," + base64;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  return "downloaded";
+}
+async function fsSendStage(n) {
+  FS.error = "";
+  try {
+    const node = document.getElementById(n === 1 ? "fs-doc1" : "fs-doc2");
+    const base64 = await fsMakePdf(node);
+    const name = (n === 1 ? "Етап1_повідомлення_" : "Етап2_заклад_") + Date.now() + ".pdf";
+    await fsShare(base64, name, n === 1 ? "Повідомлення про насильство щодо дитини" : "Повідомлення закладу");
+    if (n === 1) FS.stage1Done = true; else FS.stage2Done = true;
+  } catch (e) {
+    FS.error = "Не вдалося сформувати документ: " + (e.message || e) + ". Спробуйте ще раз.";
+  }
+  render();
+}
+function fsFinish() {
+  FS = freshState();
+  render();
+}
+
+// ----- перевірка полів -----
+function fsFieldsSpec() {
+  return [
+    { title: "Дата та обставини", fields: [
+      { k: "event_date", label: "Дата події або виявлення", type: "text", req: true, hint: "у форматі ДД.ММ.РРРР" }
+    ]},
+    { title: "1. Інформація про дитину", fields: [
+      { k: "child_last", label: "Прізвище", type: "text" },
+      { k: "child_first", label: "Ім’я", type: "text" },
+      { k: "child_mid", label: "По батькові (за наявності)", type: "text" },
+      { k: "child_age", label: "Вік дитини", type: "text" },
+      { k: "child_status", label: "Соціальний статус (за потреби)", type: "checks", opts: CHILD_STATUS }
+    ]},
+    { title: "2. Особа, яка повідомляє", fields: [
+      { k: "rep_last", label: "Прізвище", type: "text", req: true },
+      { k: "rep_first", label: "Ім’я", type: "text", req: true },
+      { k: "rep_mid", label: "По батькові (за наявності)", type: "text" },
+      { k: "rep_pos", label: "Найменування посади", type: "text", req: true },
+      { k: "rep_phone", label: "Контактний телефон", type: "text", req: true }
+    ]},
+    { title: "3. Опис і ознаки", fields: [
+      { k: "desc", label: "Опис ситуації", type: "area", req: true,
+        hint: "Максимально докладно: що сталося, коли, де, хто був присутній" },
+      { k: "signs", label: "Ознаки насильства / поведінка дитини", type: "checks", opts: SIGNS }
+    ]},
+    { title: "4. Вжиті заходи", fields: [
+      { k: "measures", label: "Заходи на момент заповнення", type: "checks", opts: MEASURES }
+    ]}
+  ];
+}
+function fsMissing() {
+  const miss = [];
+  if (!FS.hromadaId) miss.push("громада");
+  if (FS.scenario === "A") {
+    if (!FS.instId) miss.push("заклад, де виявлено насильство");
+    if (FS.instId === "other" && !FS.instOther.trim()) miss.push("назва закладу");
+  }
+  for (const s of fsFieldsSpec()) for (const f of s.fields) {
+    if (f.req && !String(FS.values[f.k] || "").trim()) miss.push(f.label);
+  }
+  return miss;
+}
+
+// ----- інтерфейс -----
 function fsField(f) {
   const v = FS.values;
   const wrap = h("div", { class: "fld" });
   wrap.append(h("label", { class: "fl-label" }, f.label + (f.req ? " *" : "")));
   if (f.hint) wrap.append(h("div", { class: "note", style: "margin:2px 4px 6px" }, f.hint));
-
   if (f.type === "checks") {
     const cur = v[f.k] || [];
     for (const opt of f.opts) {
@@ -117,182 +302,135 @@ function fsField(f) {
   return wrap;
 }
 
-function fsMissing(form) {
-  return form.sections.flatMap(s => s.fields)
-    .filter(f => f.req && !String(FS.values[f.k] || "").trim())
-    .map(f => f.label);
+function fsInstitutionBlock() {
+  const list = fsContacts(CAT_OTHER);
+  const sel = h("select", { class: "fin" });
+  sel.append(h("option", { value: "" }, "— оберіть заклад зі списку —"));
+  for (const c of list) sel.append(h("option", { value: c.name }, c.name));
+  sel.append(h("option", { value: "other" }, "Відсутній у переліку (введу назву)"));
+  sel.value = FS.instId;
+  sel.onchange = () => { FS.instId = sel.value; render(); };
+  const block = h("div", { class: "fld" },
+    h("label", { class: "fl-label" }, "Заклад, установа або організація, де виявлено насильство *"),
+    h("div", { class: "note", style: "margin:2px 4px 6px" },
+      list.length ? "Оберіть зі списку громади або вкажіть свій варіант." : "Для цієї громади заклади ще не внесені. Вкажіть назву вручну."),
+    sel);
+  if (FS.instId === "other" || !list.length) {
+    if (!list.length) FS.instId = "other";
+    const inp = h("input", { type: "text", class: "fin", placeholder: "Повна назва закладу" });
+    inp.value = FS.instOther;
+    inp.oninput = () => { FS.instOther = inp.value; };
+    block.append(inp);
+  }
+  return block;
 }
 
-// Документ, який бачить користувач і з якого робиться PDF
-function fsDoc(form) {
-  const v = FS.values;
-  const val = x => (x && String(x).trim()) || "________________";
-  const line = (label, value) => h("div", { class: "dl" }, label + ": ", h("span", { class: "dv" }, value));
-  const checks = (k, opts) => {
-    const sel = v[k] || [];
-    const rows = opts.map(o => h("div", { class: "dl" }, (sel.includes(o) ? "[X] " : "[  ] ") + o));
-    if (v[k + "_other"]) rows.push(h("div", { class: "dl" }, "[X] Інше: " + v[k + "_other"]));
-    return rows;
-  };
-  const name = (a, b, c) => [a, b, c].filter(x => x && String(x).trim()).join(" ") || "________________";
+function fsNote() {
+  return h("div", { class: "stage" },
+    h("b", {}, "Головне: повідомити поліцію та службу у справах дітей громади."),
+    h("small", {}, "Одночасно формується повідомлення Державній службі у справах дітей і Головному управлінню Нацсоцслужби. Якщо контактів закладу немає або вони невідомі, це не зупиняє головне повідомлення. Його достатньо."));
+}
 
-  return h("div", { class: "doc", id: "fs-doc" },
-    h("div", { class: "ref" }, "Додаток 1 до Типової програми"),
-    h("div", { class: "inst" }, val(v.institution)),
-    h("div", { class: "cap" }, "(найменування закладу, суб’єкта)"),
-    h("h3", {}, "ТИПОВА ФОРМА первинного повідомлення про підозру на випадок насильства щодо дитини"),
-    line("Дата події або виявлення", val(v.event_date)),
-    h("h4", {}, "1. Інформація про дитину"),
-    line("Прізвище, ім’я, по батькові", name(v.child_last, v.child_first, v.child_mid)),
-    line("Вік дитини", val(v.child_age)),
-    h("div", { class: "dl" }, "Соціальний статус:"),
-    ...checks("child_status", FORMS_LIST[0].sections[1].fields[4].opts),
-    h("h4", {}, "2. Інформація про особу, яка повідомляє"),
-    line("Прізвище, ім’я, по батькові", name(v.rep_last, v.rep_first, v.rep_mid)),
-    line("Найменування посади", val(v.rep_pos)),
-    line("Контактний номер телефону", val(v.rep_phone)),
-    h("div", { class: "dl" }, "Опис ситуації:"),
-    h("div", { class: "dl" }, val(v.desc)),
-    h("h4", {}, "3. Ознаки насильства / поведінка дитини"),
-    ...checks("signs", FORMS_LIST[0].sections[3].fields[0].opts),
-    h("h4", {}, "4. Вжиті заходи (на момент заповнення)"),
-    ...checks("measures", FORMS_LIST[0].sections[4].fields[0].opts),
-    h("div", { class: "dl", style: "margin-top:24px" }, "Підпис особи, яка заповнює: ______________   Дата: ____________")
+function fsMenuView(v) {
+  v.replaceChildren(
+    h("h2", {}, "Повідомлення про насильство"),
+    fsNote(),
+    h("div", { class: "sc", onclick: () => { FS = freshState(); FS.scenario = "A"; FS.view = "region"; render(); } },
+      h("b", {}, SCENARIOS.A.title), h("small", {}, "Два етапи: спочатку поліція, служба і органи, потім заклад, де виявлено насильство.")),
+    h("div", { class: "sc", onclick: () => { FS = freshState(); FS.scenario = "B"; FS.view = "region"; render(); } },
+      h("b", {}, SCENARIOS.B.title), h("small", {}, "Один лист: поліція, служба у справах дітей, Держдіти та Нацсоцслужба.")),
+    h("p", { class: "note" }, "Дані, які ви вносите, зберігаються тільки на цьому телефоні під час роботи і видаляються після відправки.")
   );
 }
 
-// Перетворення документа на PDF прямо на телефоні
-// Бібліотека PDF (≈1 МБ) завантажується лише тоді, коли вона потрібна
-function fsLoadPdfLib() {
-  if (typeof html2pdf !== "undefined") return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const sc = document.createElement("script");
-    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js";
-    sc.onload = resolve;
-    sc.onerror = () => reject(new Error("не вдалося завантажити бібліотеку PDF, перевірте інтернет"));
-    document.head.append(sc);
-  });
-}
-
-async function fsMakePdf(node) {
-  await fsLoadPdfLib();
-  const opt = {
-    margin: [12, 14, 12, 14],
-    image: { type: "jpeg", quality: 0.95 },
-    html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
-  };
-  const uri = await html2pdf().set(opt).from(node).outputPdf("datauristring");
-  return uri.split(",")[1];
-}
-
-// На Android: зберегти в тимчасову папку і відкрити меню «Поділитися» (пошта).
-// На ноутбуці: звичайне завантаження файлу.
-async function fsShare(base64, name, title) {
-  const C = window.Capacitor;
-  if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Filesystem && C.Plugins.Share) {
-    await C.Plugins.Filesystem.writeFile({ path: name, data: base64, directory: "CACHE" });
-    const { uri } = await C.Plugins.Filesystem.getUri({ path: name, directory: "CACHE" });
-    await C.Plugins.Share.share({ title: title, text: title, files: [uri], dialogTitle: "Надіслати поштою" });
-    return "shared";
+function fsRegionView(v) {
+  if (!DATA || !DATA.regions.length) {
+    v.replaceChildren(h("p", { class: "status" }, "Дані громад ще не завантажені. Перевірте інтернет і відкрийте застосунок ще раз."));
+    return;
   }
-  const a = document.createElement("a");
-  a.href = "data:application/pdf;base64," + base64;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  return "downloaded";
+  if (FS.pick === "region") {
+    v.replaceChildren(
+      h("p", { class: "crumb" }, h("a", { onclick: () => { FS = freshState(); render(); } }, "← Меню"), " / " + SCENARIOS[FS.scenario].short),
+      h("h2", {}, "Оберіть район"),
+      ...DATA.regions.map(r => h("div", { class: "sc", onclick: () => { FS.regionId = r.id; FS.pick = "hromada"; render(); } }, h("b", {}, r.name))));
+    return;
+  }
+  const r = DATA.regions.find(x => x.id === FS.regionId);
+  v.replaceChildren(
+    h("p", { class: "crumb" },
+      h("a", { onclick: () => { FS = freshState(); render(); } }, "← Меню"), " / ",
+      h("a", { onclick: () => { FS.pick = "region"; render(); } }, "Райони"), " / " + r.name),
+    h("h2", {}, "Оберіть громаду"),
+    ...r.hromady.map(g => h("div", { class: "sc", onclick: () => { FS.hromadaId = g.id; FS.view = "form"; render(); } }, h("b", {}, g.name))));
 }
 
-async function fsSend() {
-  const form = fsFormById(FS.formId);
-  const node = document.getElementById("fs-doc");
-  FS.error = "";
-  try {
-    const base64 = await fsMakePdf(node);
-    const name = "Первинне_повідомлення_" + Date.now() + ".pdf";
-    const how = await fsShare(base64, name, "Первинне повідомлення про насильство щодо дитини");
-    const journal = fsJournal();
-    journal.unshift({
-      id: Date.now(),
-      form: form.id,
-      title: "Первинне повідомлення",
-      createdAt: new Date().toISOString(),
-      status: how === "shared" ? "передано до пошти" : "збережено файл"
-    });
-    fsSaveJournal(journal);
-    FS.values = {}; // дані дитини не лишаються в пам’яті після відправки
-    FS.view = "journal";
-  } catch (e) {
-    FS.error = "Не вдалося сформувати документ: " + (e.message || e) + ". Дані збережено, спробуйте ще раз.";
+function fsFormView(v) {
+  const ctx = fsHromadaCtx();
+  const spec = fsFieldsSpec();
+  v.replaceChildren(
+    h("p", { class: "crumb" },
+      h("a", { onclick: () => { FS.view = "region"; FS.pick = "hromada"; render(); } }, "← Громада"), " / " + (ctx ? ctx.hromada.name : "")),
+    h("h2", {}, SCENARIOS[FS.scenario].title),
+    fsNote(),
+    FS.error ? h("div", { class: "err" }, FS.error) : "",
+    ...(FS.scenario === "A" ? [fsInstitutionBlock()] : []),
+    ...spec.map(s => h("div", {}, h("h3", {}, s.title), ...s.fields.map(fsField))),
+    h("button", { class: "btn", onclick: () => {
+      const miss = fsMissing();
+      if (miss.length) { FS.error = "Заповніть обов’язкові поля: " + miss.join(", "); render(); return; }
+      FS.error = ""; FS.view = "preview"; render();
+    }}, "Переглянути документи")
+  );
+}
+
+function fsPreviewView(v) {
+  const ctx = fsHromadaCtx();
+  const isA = FS.scenario === "A";
+  const stage1Recipients = fsRecipientsStage1();
+  const kids = [
+    h("p", { class: "crumb" }, h("a", { onclick: () => { FS.view = "form"; render(); } }, "← Редагувати"), " / Перегляд"),
+    h("h2", {}, "Перегляд документів"),
+    fsNote(),
+    FS.error ? h("div", { class: "err" }, FS.error) : "",
+    h("div", { class: "stage" },
+      h("b", {}, "Етап 1. Поліція, служба та органи"),
+      h("small", {}, "Громада: " + (ctx ? ctx.hromada.name : "")),
+      ...fsAddrRows(stage1Recipients)),
+    fsDoc1(),
+    FS.stage1Done
+      ? h("div", { class: "note" }, "Етап 1 передано до пошти.")
+      : h("button", { class: "btn", onclick: () => fsSendStage(1) }, "Сформувати PDF етапу 1 і надіслати"),
+  ];
+  if (isA) {
+    const inst = fsInstitutionName();
+    const email = fsInstitutionEmail();
+    kids.push(
+      h("div", { class: "stage" },
+        h("b", {}, "Етап 2. Заклад, де виявлено насильство"),
+        h("small", {}, inst || "Назву закладу не вказано"),
+        h("small", {}, "Адреса закладу: " + (email || "не внесена, надішліть за наявними контактами або зверніться до служби у справах дітей"))),
+      fsDoc2(),
+      FS.stage2Done
+        ? h("div", { class: "note" }, "Етап 2 передано до пошти.")
+        : (FS.stage1Done
+            ? h("button", { class: "btn", onclick: () => fsSendStage(2) }, "Сформувати PDF етапу 2 і надіслати")
+            : h("p", { class: "note" }, "Етап 2 стає доступним після відправки етапу 1.")));
   }
-  render();
+  kids.push(
+    (FS.stage1Done && (!isA || FS.stage2Done))
+      ? h("button", { class: "btn", onclick: fsFinish }, "Завершити і очистити дані")
+      : "",
+    h("button", { class: "btn ghost", onclick: () => { FS.view = "form"; render(); } }, "Внести зміни"));
+  v.replaceChildren(...kids);
 }
 
 function formsView() {
   const v = document.getElementById("view");
-  const errBox = () => FS.error ? h("div", { class: "err" }, FS.error) : "";
-
-  if (FS.view === "list") {
-    v.replaceChildren(
-      h("h2", {}, "Форми та документи"),
-      h("p", { class: "note" }, "Типові форми, затверджені постановами. Заповнюйте їх на телефоні: документ формується локально і не зберігається на сервері."),
-      ...FORMS_LIST.map(f => h("div", { class: "card", onclick: () => { FS.formId = f.id; FS.view = "edit"; FS.error = ""; render(); } },
-        h("b", {}, f.title), h("small", {}, f.basis))),
-      h("button", { class: "btn ghost", onclick: () => { FS.view = "journal"; render(); } }, "Журнал формувань")
-    );
-    return;
-  }
-
-  const form = fsFormById(FS.formId);
-
-  if (FS.view === "edit") {
-    v.replaceChildren(
-      h("p", { class: "crumb" }, h("a", { onclick: () => { FS.view = "list"; render(); } }, "← Форми"), " / Заповнення"),
-      h("h2", {}, form.title),
-      h("p", { class: "note" }, "Поля, позначені *, обов’язкові. Дані не зберігаються після відправки."),
-      errBox(),
-      ...form.sections.map(s => h("div", {}, h("h3", {}, s.title), ...s.fields.map(fsField))),
-      h("button", { class: "btn", onclick: () => {
-        const miss = fsMissing(form);
-        if (miss.length) { FS.error = "Заповніть обов’язкові поля: " + miss.join(", "); render(); return; }
-        FS.error = ""; FS.view = "preview"; render();
-      }}, "Переглянути документ")
-    );
-    return;
-  }
-
-  if (FS.view === "preview") {
-    v.replaceChildren(
-      h("p", { class: "crumb" }, h("a", { onclick: () => { FS.view = "edit"; render(); } }, "← Редагувати"), " / Перегляд"),
-      h("h2", {}, "Перегляд документа"),
-      h("p", { class: "note" }, "Перевірте дані. Після перевірки сформуйте PDF і оберіть пошту закладу. Підпис і відправку виконує уповноважена особа закладу."),
-      errBox(),
-      fsDoc(form),
-      h("button", { class: "btn", onclick: fsSend }, "Сформувати PDF і надіслати поштою"),
-      h("button", { class: "btn ghost", onclick: () => { FS.view = "edit"; render(); } }, "Внести зміни")
-    );
-    return;
-  }
-
-  if (FS.view === "journal") {
-    const items = fsJournal();
-    v.replaceChildren(
-      h("p", { class: "crumb" }, h("a", { onclick: () => { FS.view = "list"; render(); } }, "← Форми"), " / Журнал"),
-      h("h2", {}, "Журнал формувань"),
-      h("p", { class: "note" }, "У журналі немає імен і даних дітей: лише назва форми, дата і статус."),
-      ...(items.length ? items.map(it => h("div", { class: "jrow" },
-          h("b", {}, it.title),
-          h("small", {}, new Date(it.createdAt).toLocaleString("uk-UA")),
-          h("small", {}, "Статус: " + it.status),
-          h("button", { class: "jdel", onclick: () => {
-            fsSaveJournal(fsJournal().filter(x => x.id !== it.id)); render();
-          }}, "Видалити запис")))
-        : [h("p", { class: "status" }, "Записів ще немає.")]),
-      h("button", { class: "btn", onclick: () => { FS.view = "edit"; FS.values = {}; render(); } }, "Нова форма")
-    );
-  }
+  if (FS.view === "menu") return fsMenuView(v);
+  if (FS.view === "region") return fsRegionView(v);
+  if (FS.view === "form") return fsFormView(v);
+  if (FS.view === "preview") return fsPreviewView(v);
+  return fsMenuView(v);
 }
 
 window.formsView = formsView;

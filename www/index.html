@@ -259,7 +259,7 @@ function buildData(npaRows, regRows, hromRows, contRows) {
     regById[r["Район_ID"]]?.hromady.push(g);
   }
   for (const r of contRows) {
-    hromById[r["Громада_ID"]]?.contacts.push({ name: r["Установа"], phone: r["Телефон"], note: r["Примітка"] });
+    hromById[r["Громада_ID"]]?.contacts.push({ name: r["Установа"], cat: r["Категорія"], phone: r["Телефон"], email: r["Email"], note: r["Примітка"] });
   }
   return { npa, regions };
 }
