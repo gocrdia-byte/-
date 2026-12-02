@@ -162,20 +162,8 @@ function fsDoc(form) {
 }
 
 // Перетворення документа на PDF прямо на телефоні
-// Бібліотека PDF (≈1 МБ) завантажується лише тоді, коли вона потрібна
-function fsLoadPdfLib() {
-  if (typeof html2pdf !== "undefined") return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const sc = document.createElement("script");
-    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js";
-    sc.onload = resolve;
-    sc.onerror = () => reject(new Error("не вдалося завантажити бібліотеку PDF, перевірте інтернет"));
-    document.head.append(sc);
-  });
-}
-
 async function fsMakePdf(node) {
-  await fsLoadPdfLib();
+  if (typeof html2pdf === "undefined") throw new Error("Бібліотека PDF не завантажилась. Перевірте інтернет.");
   const opt = {
     margin: [12, 14, 12, 14],
     image: { type: "jpeg", quality: 0.95 },
