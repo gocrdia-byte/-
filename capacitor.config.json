@@ -1,8 +1,10 @@
 {
-  "appId": "ua.example.childprotection",
-  "appName": "Захист прав дитини",
+  "appId": "ua.csi.bezpechne",
+  "appName": "Безпечне дитинство",
   "webDir": "www",
   "plugins": {
-    "CapacitorHttp": { "enabled": true }
+    "CapacitorHttp": {
+      "enabled": true
+    }
   }
 }

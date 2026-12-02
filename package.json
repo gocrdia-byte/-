@@ -10,13 +10,24 @@
     "desktop:build": "electron-builder --publish never"
   },
   "build": {
-    "appId": "ua.example.childprotection",
-    "productName": "Захист прав дитини",
-    "directories": { "output": "dist" },
-    "files": ["electron/**/*", "www/**/*"],
-    "win": { "target": "nsis" },
-    "mac": { "target": "dmg" },
-    "linux": { "target": "AppImage" }
+    "appId": "ua.csi.bezpechne",
+    "productName": "Безпечне дитинство",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "www/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
