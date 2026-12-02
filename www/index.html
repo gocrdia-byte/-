@@ -3,27 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Захист прав дитини · Дніпропетровська область</title>
+<title>Безпечне дитинство</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{color-scheme:light}
-  body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1d1d1f;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-  header{background:#1f4e79;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:1}
-  header h1{font-size:17px;margin:0}
-  nav{display:flex;gap:6px;padding:10px 12px;overflow-x:auto}
-  nav button{border:0;border-radius:16px;padding:8px 14px;background:#dde3ea;white-space:nowrap;cursor:pointer;font-size:14px}
-  nav button.on{background:#1f4e79;color:#fff}
-  main{padding:0 12px 40px}
-  .card{background:#fff;border-radius:10px;padding:12px 14px;margin:8px 0;box-shadow:0 1px 2px rgba(0,0,0,.08);color:inherit;text-decoration:none;cursor:pointer;display:block}
-  .card small{color:#667;display:block;margin-top:4px}
-  .call{display:inline-block;margin-top:6px;color:#1f4e79;font-weight:600;text-decoration:none}
-  .crumb{font-size:14px;color:#556;margin:8px 4px}
-  .crumb a{color:#1f4e79;cursor:pointer;text-decoration:none}
-  .status{font-size:14px;color:#667;padding:8px 4px}
-  .updated{font-size:12px;color:#889;text-align:center;margin-top:24px}
+:root{--violet:#8700FF;--deep:#2A0051;--red:#FF2936;--blue:#1204AF;--lilac:#EADCFF;--line:#E3DAF2;--text:#1A1208;--muted:#5B5170;--grad:linear-gradient(90deg,#8700FF,#FF2936)}
+*{box-sizing:border-box}
+body{margin:0;font-family:Montserrat,system-ui,sans-serif;color:var(--text);background:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{background:var(--grad);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2}
+header img{height:48px;width:auto}
+header .t{font-weight:700;font-size:17px;line-height:1.2}
+header .s{font-weight:300;font-size:12px;opacity:.92}
+nav{display:flex;gap:8px;padding:10px 12px;overflow-x:auto;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:76px;z-index:1}
+nav button{border:0;border-radius:18px;padding:9px 14px;background:var(--lilac);color:var(--deep);font:600 13px Montserrat,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+nav button.on{background:var(--violet);color:#fff}
+main{padding:14px 12px 40px}
+h2{font:700 20px Montserrat,system-ui,sans-serif;margin:6px 4px 10px;color:var(--deep)}
+.crumb{font-size:13px;color:var(--muted);margin:6px 4px 10px}
+.crumb a{color:var(--violet);cursor:pointer;font-weight:600}
+.card{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:8px 0;box-shadow:0 2px 6px rgba(42,0,81,.06);color:inherit;text-decoration:none;cursor:pointer}
+.card b{display:block;font-weight:600;font-size:15px}
+.card small{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.emg{display:flex;justify-content:space-between;align-items:center;color:#fff;border-radius:14px;padding:16px 18px;margin:10px 0;text-decoration:none;min-height:72px}
+.emg .n{font:700 26px Montserrat,system-ui,sans-serif}
+.emg .d{font-size:14px;font-weight:600;text-align:right;max-width:58%}
+.emg.red{background:var(--red)}
+.emg.violet{background:var(--violet)}
+.emg.deep{background:var(--deep)}
+.call{display:block;background:var(--violet);color:#fff;text-align:center;border-radius:12px;padding:12px;font-weight:700;text-decoration:none;margin-top:10px;font-size:16px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;font-size:15px;line-height:1.45}
+.steps li::before{content:counter(s);flex:0 0 32px;height:32px;border-radius:50%;background:var(--violet);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.warn{border-left:6px solid var(--red);background:#fff5f6;border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14px;line-height:1.5}
+.note{font-size:12px;color:var(--muted);margin:14px 4px;line-height:1.5}
+.status{font-size:14px;color:var(--muted);padding:8px 4px}
+.tag{display:inline-block;background:var(--lilac);color:var(--deep);border-radius:10px;padding:2px 8px;font-size:12px;font-weight:600;margin-top:6px}
+.btn{display:block;text-align:center;background:var(--deep);color:#fff;border-radius:12px;padding:12px;font-weight:600;text-decoration:none;margin:10px 0}
 </style>
 </head>
 <body>
-<header><h1>Захист прав дитини · Дніпропетровська область</h1></header>
+<header>
+  <img src="logo.png" alt="ГС «ЦСІ»" onerror="this.style.display='none'">
+  <div><div class="t">Безпечне дитинство</div><div class="s">Єдина довідково-інформаційна система</div></div>
+</header>
 <nav id="tabs"></nav>
 <main id="view"><p class="status">Завантаження…</p></main>
 
@@ -35,10 +57,58 @@ const SHEETS = {
   hromady:  "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?gid=2099745989&single=true&output=csv",
   contacts: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?gid=528835000&single=true&output=csv"
 };
-const CACHE_KEY = "dir_cache_v2";
+const CACHE_KEY = "bezpechne_cache_v1";
+const LAST_UPDATE = "02.12.2026";
+const ADMIN = {
+  name: "Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ»",
+  email: "ge.csi@ukr.net",
+  phone: "+380991450401",
+  phoneShow: "+380 99 145 04 01"
+};
 
+const TABS = [["emg","Екстрено"],["sub","Суб'єкти"],["alg","Алгоритми"],["met","Методичка"],["npa","Нормативні акти"],["about","Про систему"]];
+
+const EMG = [
+  {n:"112", d:"Єдиний номер екстрених служб", c:"red", tel:"112"},
+  {n:"102", d:"Поліція", c:"violet", tel:"102"},
+  {n:"103", d:"Швидка допомога", c:"violet", tel:"103"},
+  {n:"116 111", d:"Лінія для дітей і молоді, безоплатно, цілодобово", c:"deep", tel:"116111"},
+  {n:"15-47", d:"Урядова гаряча лінія щодо насильства стосовно дітей", c:"deep", tel:"1547"}
+];
+
+const ALG_WORKER = [
+  "Зупиніть небезпеку. Розведіть дітей, зупиніть дорослого, який шкодить дитині. Не залишайте дитину саму.",
+  "Подбайте про здоров'я. За потреби викличте швидку: 103 або 112.",
+  "Зверніться до поліції: 102 або 112. Це обов'язок працівника, він не залежить від тяжкості ситуації.",
+  "Повідомте керівника. Якщо підозрюєте самого керівника, повідомте засновника або орган управління.",
+  "Повідомте батьків письмово або електронно, крім випадків, коли вони можуть бути кривдниками.",
+  "Запишіть факти: що, де, коли, хто поруч. Слова дитини записуйте дослівно, без оцінок.",
+  "Збережіть докази: листування, скриншоти, контакти свідків. Інтимні фото й відео нікому не пересилайте, крім поліції."
+];
+
+const STROKY = [
+  ["Негайно", "Припинити насильство, не допустити повторення, за потреби викликати швидку"],
+  ["До 1 доби", "Розглянути повідомлення"],
+  ["До 3 годин", "Письмово повідомити батьків (крім кривдників), поліцію та службу у справах дітей; одночасно територіальний орган Нацсоцслужби та Державну службу у справах дітей"],
+  ["До 3 робочих днів", "Скликати засідання комісії"],
+  ["До 10 робочих днів", "Комісія опрацьовує повідомлення і виконує завдання"]
+];
+
+const CHAPTERS = [
+  {n:"1", t:"Нормативна основа", s:"Порядок, сфера дії, поняття, нормативна рамка"},
+  {n:"2", t:"Поняття насильства", s:"Поняття, чотири запитання, практичні висновки"},
+  {n:"3", t:"Ознаки насильства", s:"Прояви, підозри, орієнтири, чому діти мовчать"},
+  {n:"4", t:"Види насильства", s:"Індикатори, наслідки, ознаки за віком"},
+  {n:"5", t:"Реагування", s:"Підхід «два ключі», безпека, шість запитань, три рівні"},
+  {n:"6", t:"Обов'язки і ланцюг повідомлень", s:"Таблиця обов'язків, схема повідомлень за годинами"},
+  {n:"8", t:"Комісія", s:"Склад, ролі, завдання, порядок роботи"},
+  {n:"9", t:"Алгоритм дій", s:"Хронологія, покроково, фіксація фактів, розмови"},
+  {n:"10", t:"Засідання комісії", s:"Порядок роботи, порядок денний, рішення, протокол"}
+];
+
+// ===== СТАН =====
 let DATA = null;
-let state = { tab: "npa", npaTopic: null, region: null, hromada: null };
+let state = { tab: "emg", npaTopic: null, region: null, hromada: null, chapter: null };
 
 // ===== ДОПОМІЖНІ =====
 function h(tag, props = {}, ...children) {
@@ -92,23 +162,17 @@ function buildData(npaRows, regRows, hromRows, contRows) {
   const npa = npaRows
     .map(r => ({ topic: r["Сфера"], title: r["Назва"], number: r["Номер"], url: r["Посилання"] }))
     .filter(n => n.title && n.url);
-
   const regions = regRows.map(r => ({ id: r["ID"], name: r["Назва"], hromady: [] }));
   const regById = Object.fromEntries(regions.map(r => [r.id, r]));
-
   const hromById = {};
   for (const r of hromRows) {
     const g = { id: r["ID"], name: r["Назва"], contacts: [] };
     hromById[g.id] = g;
     regById[r["Район_ID"]]?.hromady.push(g);
   }
-
   for (const r of contRows) {
-    hromById[r["Громада_ID"]]?.contacts.push({
-      name: r["Установа"], phone: r["Телефон"], note: r["Примітка"]
-    });
+    hromById[r["Громада_ID"]]?.contacts.push({ name: r["Установа"], phone: r["Телефон"], note: r["Примітка"] });
   }
-
   return { npa, regions };
 }
 
@@ -118,7 +182,7 @@ async function loadData() {
       ["npa", "regions", "hromady", "contacts"].map(k => fetchText(SHEETS[k]))
     );
     const data = buildData(toObjects(npaT), toObjects(regT), toObjects(hromT), toObjects(contT));
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...data, savedAt: new Date().toISOString() }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
     return { data, offline: false };
   } catch (e) {
     const cached = localStorage.getItem(CACHE_KEY);
@@ -129,95 +193,166 @@ async function loadData() {
 
 // ===== ІНТЕРФЕЙС =====
 function renderTabs() {
-  const tabs = [["npa", "Нормативні акти"], ["regions", "Райони та громади"]];
   document.getElementById("tabs").replaceChildren(
-    ...tabs.map(([id, label]) =>
+    ...TABS.map(([id, label]) =>
       h("button", {
         class: state.tab === id ? "on" : "",
         onclick: () => {
-          state.tab = id; state.npaTopic = null; state.region = null; state.hromada = null; render();
+          state.tab = id; state.npaTopic = null; state.region = null; state.hromada = null; state.chapter = null; render();
         }
       }, label))
+  );
+}
+
+function emgView() {
+  document.getElementById("view").replaceChildren(
+    h("h2", {}, "Екстрена допомога"),
+    h("p", { class: "note" }, "Якщо є небезпека для дитини, дзвоніть негайно."),
+    ...EMG.map(e => h("a", { class: "emg " + e.c, href: "tel:" + e.tel },
+      h("span", { class: "n" }, e.n), h("span", { class: "d" }, e.d))),
+    h("a", { class: "btn", onclick: () => { state.tab = "alg"; render(); } }, "Що робити зараз →"),
+    h("div", { class: "warn" }, "Номери перевіряйте на актуальність перед використанням. Матеріали мають роз'яснювальний характер.")
+  );
+}
+
+function algView() {
+  document.getElementById("view").replaceChildren(
+    h("h2", {}, "Алгоритм для працівника"),
+    h("p", { class: "note" }, "Діяти потрібно одразу, щойно з'явилися ознаки насильства."),
+    h("ol", { class: "steps" }, ...ALG_WORKER.map(s => h("li", {}, s))),
+    h("div", { class: "warn" }, h("b", {}, "Не чекайте доказів і не вирішуйте самотужки, серйозно це чи ні. Обов'язок діяти виникає, щойно з'явилися ознаки."),
+      h("div", {}, "Не розпитуйте дитину по колу. Не обіцяйте таємниці. Не фотографуйте і не роздягайте дитину. Не обговорюйте випадок у робочих чатах.")),
+    h("h2", {}, "Строки керівника"),
+    ...STROKY.map(([t, d]) => h("div", { class: "card" }, h("b", {}, t), h("small", {}, d))),
+    h("p", { class: "note" }, "Підстави: Порядок реагування (КМУ № 1513), розділ 9 методички.")
+  );
+}
+
+function metView() {
+  const v = document.getElementById("view");
+  if (!state.chapter) {
+    v.replaceChildren(
+      h("h2", {}, "Методичка «Реагуємо разом»"),
+      h("p", { class: "note" }, "Розділи методичних рекомендацій. Натисніть на розділ, щоб відкрити його."),
+      ...CHAPTERS.map(c => h("div", { class: "card", onclick: () => { state.chapter = c.n; render(); } },
+        h("b", {}, c.n + ". " + c.t), h("small", {}, c.s)))
+    );
+    return;
+  }
+  const c = CHAPTERS.find(x => x.n === state.chapter);
+  v.replaceChildren(
+    h("p", { class: "crumb" }, h("a", { onclick: () => { state.chapter = null; render(); } }, "← Розділи"), " / " + c.n + ". " + c.t),
+    h("h2", {}, c.t),
+    h("p", { class: "status" }, "Текст розділу додається поетапно з офіційної методички."),
+    h("span", { class: "tag" }, "Джерело: методичка «Реагуємо разом», розділ " + c.n)
+  );
+}
+
+function subView() {
+  const v = document.getElementById("view");
+  if (!DATA.regions.length) {
+    v.replaceChildren(h("p", { class: "status" }, "Дані ще не завантажено."));
+    return;
+  }
+  if (!state.region) {
+    v.replaceChildren(
+      h("h2", {}, "Суб'єкти"),
+      h("p", { class: "note" }, "Оберіть район, потім громаду."),
+      ...DATA.regions.map(r => h("div", { class: "card", onclick: () => { state.region = r.id; render(); } }, h("b", {}, r.name)))
+    );
+    return;
+  }
+  const r = DATA.regions.find(x => x.id === state.region);
+  if (!state.hromada) {
+    v.replaceChildren(
+      h("p", { class: "crumb" }, h("a", { onclick: () => { state.region = null; render(); } }, "← Райони"), " / " + r.name),
+      h("h2", {}, r.name),
+      ...r.hromady.map(g => h("div", { class: "card", onclick: () => { state.hromada = g.id; render(); } }, h("b", {}, g.name)))
+    );
+    return;
+  }
+  const g = r.hromady.find(x => x.id === state.hromada);
+  v.replaceChildren(
+    h("p", { class: "crumb" },
+      h("a", { onclick: () => { state.region = null; state.hromada = null; render(); } }, "← Райони"), " / ",
+      h("a", { onclick: () => { state.hromada = null; render(); } }, r.name), " / " + g.name),
+    h("h2", {}, g.name),
+    ...(g.contacts.length
+      ? g.contacts.map(c => h("div", { class: "card" },
+          h("b", {}, c.name), h("small", {}, c.note || ""),
+          c.phone ? h("a", { class: "call", href: "tel:" + c.phone.replace(/[^+\d]/g, "") }, "📞 " + c.phone) : ""))
+      : [h("p", { class: "status" }, "Контакти ще не додано.")])
   );
 }
 
 function npaView() {
   const v = document.getElementById("view");
   const topics = [...new Set(DATA.npa.map(n => n.topic))];
-
   if (!state.npaTopic) {
     v.replaceChildren(
-      h("p", { class: "crumb" }, "Оберіть сферу:"),
-      ...topics.map(t => h("div", { class: "card", onclick: () => { state.npaTopic = t; render(); } }, t))
+      h("h2", {}, "Нормативні акти"),
+      h("p", { class: "note" }, "Оберіть сферу."),
+      ...topics.map(t => h("div", { class: "card", onclick: () => { state.npaTopic = t; render(); } }, h("b", {}, t)))
     );
     return;
   }
-
   v.replaceChildren(
-    h("p", { class: "crumb" },
-      h("a", { onclick: () => { state.npaTopic = null; render(); } }, "← Сфери"),
-      " / " + state.npaTopic),
+    h("p", { class: "crumb" }, h("a", { onclick: () => { state.npaTopic = null; render(); } }, "← Сфери"), " / " + state.npaTopic),
     ...DATA.npa.filter(n => n.topic === state.npaTopic).map(n =>
       h("a", { class: "card", href: n.url, target: "_blank", rel: "noopener" },
-        n.title, h("small", {}, n.number ? "№ " + n.number : "")))
+        h("b", {}, n.title), h("small", {}, n.number ? "№ " + n.number : "")))
   );
 }
 
-function regionsView() {
-  const v = document.getElementById("view");
-
-  if (!state.region) {
-    v.replaceChildren(
-      h("p", { class: "crumb" }, "Оберіть район:"),
-      ...DATA.regions.map(r => h("div", { class: "card", onclick: () => { state.region = r.id; render(); } }, r.name))
-    );
-    return;
-  }
-
-  const r = DATA.regions.find(x => x.id === state.region);
-
-  if (!state.hromada) {
-    v.replaceChildren(
-      h("p", { class: "crumb" },
-        h("a", { onclick: () => { state.region = null; render(); } }, "← Райони"), " / " + r.name),
-      ...r.hromady.map(g => h("div", { class: "card", onclick: () => { state.hromada = g.id; render(); } }, g.name))
-    );
-    return;
-  }
-
-  const g = r.hromady.find(x => x.id === state.hromada);
-  v.replaceChildren(
-    h("p", { class: "crumb" },
-      h("a", { onclick: () => { state.region = null; state.hromada = null; render(); } }, "← Райони"), " / ",
-      h("a", { onclick: () => { state.hromada = null; render(); } }, r.name),
-      " / " + g.name),
-    ...(g.contacts.length
-      ? g.contacts.map(c =>
-          h("div", { class: "card" },
-            c.name, h("small", {}, c.note || ""),
-            c.phone ? h("a", { class: "call", href: "tel:" + c.phone.replace(/[^+\d]/g, "") }, "📞 " + c.phone) : ""))
-      : [h("p", { class: "status" }, "Контакти ще не додано.")])
+function aboutView() {
+  document.getElementById("view").replaceChildren(
+    h("h2", {}, "Про систему"),
+    h("div", { class: "card" },
+      h("b", {}, "Єдина довідково-інформаційна система «Безпечне дитинство»"),
+      h("small", {}, "Видається від імені " + ADMIN.name),
+      h("small", {}, "У співпраці зі Службою у справах дітей Дніпропетровської обласної державної адміністрації")),
+    h("div", { class: "card" },
+      h("b", {}, "Технічний адміністратор"),
+      h("small", {}, ADMIN.name),
+      h("a", { class: "call", href: "mailto:" + ADMIN.email }, "✉ " + ADMIN.email),
+      h("a", { class: "call", href: "tel:" + ADMIN.phone }, "📞 " + ADMIN.phoneShow)),
+    h("div", { class: "card" },
+      h("b", {}, "Оновлення"),
+      h("small", {}, "Алгоритми, нормативно-правова база та довідникові матеріали оновлюються 1 числа кожного місяця."),
+      h("span", { class: "tag" }, "Дата останнього оновлення: " + LAST_UPDATE)),
+    h("div", { class: "card" },
+      h("b", {}, "Знайшли розбіжність або застарілі дані?"),
+      h("small", {}, "Повідомте нам за контактами вище."),
+      h("a", { class: "call", href: "mailto:" + ADMIN.email + "?subject=Розбіжність%20у%20довіднику" }, "Повідомити про розбіжність")),
+    h("div", { class: "warn" }, "Матеріали мають роз'яснювальний характер і не замінюють текст нормативно-правових актів. Перед застосуванням звіряйтеся з актуальною редакцією актів і консультуйтеся зі службою у справах дітей за місцем розташування.")
   );
 }
 
 function render() {
   renderTabs();
-  if (state.tab === "npa") npaView();
-  else regionsView();
+  if (state.tab === "emg") return emgView();
+  if (state.tab === "alg") return algView();
+  if (state.tab === "met") return metView();
+  if (state.tab === "about") return aboutView();
+  if (!DATA) return;
+  if (state.tab === "sub") return subView();
+  if (state.tab === "npa") return npaView();
 }
 
 (async function init() {
+  // Екстрено й алгоритми працюють без даних
+  render();
   try {
     const { data, offline } = await loadData();
     DATA = data;
     render();
     if (offline) {
-      document.querySelector("main").append(h("p", { class: "updated" }, "Офлайн: показано збережені дані"));
+      document.getElementById("view").append(h("p", { class: "note" }, "Офлайн: показано збережені дані"));
     }
   } catch (e) {
-    document.getElementById("view").replaceChildren(
-      h("p", { class: "status" }, "Помилка: " + e.message)
-    );
+    if (state.tab === "sub" || state.tab === "npa") {
+      document.getElementById("view").replaceChildren(h("p", { class: "status" }, "Немає з'єднання і немає збережених даних. Помилка: " + e.message));
+    }
   }
 })();
 </script>
