@@ -91,6 +91,15 @@ function fsContacts(cats) {
   if (!ctx) return [];
   return ctx.hromada.contacts.filter(c => cats.includes(c.cat) && (!c.district || c.district === FS.district));
 }
+// Заклади для вибору в етапі 2: усі контакти громади (і району, якщо обрано),
+// крім поліції та служби у справах дітей. Категорія не відсікає заклад.
+function fsInstitutions() {
+  const ctx = fsHromadaCtx();
+  if (!ctx) return [];
+  return ctx.hromada.contacts.filter(c =>
+    c.cat !== CAT_POLICE && c.cat !== CAT_SERVICE &&
+    (!c.district || c.district === FS.district));
+}
 function fsDistricts() {
   const ctx = fsHromadaCtx();
   if (!ctx) return [];
@@ -98,12 +107,12 @@ function fsDistricts() {
 }
 function fsInstitutionName() {
   if (FS.instId === "other") return FS.instOther.trim();
-  const c = fsContacts(CAT_OTHER).find(x => x.name === FS.instId);
+  const c = fsInstitutions().find(x => x.name === FS.instId);
   return c ? c.name : "";
 }
 function fsInstitutionEmail() {
   if (FS.instId === "other") return "";
-  const c = fsContacts(CAT_OTHER).find(x => x.name === FS.instId);
+  const c = fsInstitutions().find(x => x.name === FS.instId);
   return c ? (c.email || "") : "";
 }
 function fsVal(x) { return (x && String(x).trim()) || "________________"; }
@@ -370,7 +379,7 @@ function fsDistrictBlock(districts) {
 }
 
 function fsInstitutionBlock() {
-  const list = fsContacts(CAT_OTHER);
+  const list = fsInstitutions();
   const sel = h("select", { class: "fin" });
   sel.append(h("option", { value: "" }, "— оберіть заклад зі списку —"));
   for (const c of list) sel.append(h("option", { value: c.name }, c.name));
@@ -470,7 +479,7 @@ function fsFormView(v) {
     ...(FS.scenario === "A" ? [fsInstitutionBlock()] : []),
     ...spec.map(s => h("div", {}, h("h3", {}, s.title), ...s.fields.map(fsField))),
     fsConsentBlock(),
-    h("button", { class: "btn", disabled: allChecked ? null : "disabled", onclick: async () => {
+    h("button", { class: "btn", style: allChecked ? "" : "opacity:.5", onclick: async () => {
       const miss = fsMissing();
       if (miss.length) { FS.error = "Заповніть обов’язкові поля: " + miss.join(", "); render(); return; }
       if (!allChecked) { FS.error = "Підтвердіть усі пункти, щоб продовжити."; render(); return; }
