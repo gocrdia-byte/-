@@ -41,7 +41,7 @@ const SCENARIOS = {
 let FS = freshState();
 function freshState() {
   return { view: "menu", scenario: null, pick: "region", regionId: null, hromadaId: null,
-           instId: "", instOther: "", district: "", values: {}, error: "", stage1Done: false, stage2Done: false, consent: [] };
+           instId: "", instOther: "", district: "", values: {}, error: "", stage1Done: false, stage2Done: false, consent: [], sentLetters: [] };
 }
 
 // Стилі розділу додаються з цього файлу
@@ -55,7 +55,7 @@ function freshState() {
     .chk input{transform:scale(1.2);margin-right:8px}
     button.btn{width:100%;border:0;font:600 15px Montserrat,system-ui,sans-serif;cursor:pointer;display:block;text-align:center;background:#2A0051;color:#fff;border-radius:10px;padding:12px;margin:12px 0}
     button.btn.ghost{background:#EADCFF;color:#2A0051}
-    .doc{background:#fff;border:1px solid #E3DAF2;border-radius:6px;padding:18px;font-size:13px;line-height:1.5;color:#000;margin:10px 0}
+    .doc{background:#fff;border:1px solid #E3DAF2;border-radius:6px;padding:18px;font:13px "Times New Roman","Liberation Serif",serif;line-height:1.5;color:#000;margin:10px 0}
     .doc h3{font-size:14px;text-align:center;margin:14px 0}
     .doc h4{font-size:13px;margin:14px 0 4px}
     .doc .ref{font-size:10px;text-align:right;color:#444}
@@ -138,65 +138,134 @@ function fsRecipientsStage1() {
   return [...police, ...service, ...FIXED_RECIPIENTS];
 }
 
-// Спільна частина даних для обох документів
-function fsBody() {
+// ===== РЕКВІЗИТИ АВТОРА (ДСТУ 4163:2020, розд. 4.4, 5.4, 5.6, 5.8) =====
+const ORG = {
+  nameCaps: "ГРОМАДСЬКА СПІЛКА «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ»",
+  address: "[вкажіть юридичну адресу]",
+  phone: "+380 99 145 04 01",
+  email: "ge.csi@ukr.net",
+  edrpou: "46080244"
+};
+const MAX_ADDRESSEES = 4; // ДСТУ 4163:2020, розд. 5.15
+
+function fsToday() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  return p(d.getDate()) + "." + p(d.getMonth() + 1) + "." + d.getFullYear();
+}
+
+// Спільне тіло документа: пункти анкети як абзаци
+function fsBodySpec() {
   const v = FS.values;
+  const chk = (k, opts) => {
+    const sel = v[k] || [];
+    const out = opts.map(o => ({ k: "p", t: (sel.includes(o) ? "[X] " : "[  ] ") + o, ind: 10 }));
+    if (v[k + "_other"]) out.push({ k: "p", t: "[X] Інше: " + v[k + "_other"], ind: 10 });
+    return out;
+  };
   return [
-    h("h4", {}, "1. Інформація про дитину"),
-    fsLine("Прізвище, ім’я, по батькові", fsName(v.child_last, v.child_first, v.child_mid)),
-    fsLine("Вік дитини", fsVal(v.child_age)),
-    h("div", { class: "dl" }, "Соціальний статус:"),
-    ...fsChecks("child_status", CHILD_STATUS),
-    h("h4", {}, "2. Особа, яка повідомляє"),
-    fsLine("Прізвище, ім’я, по батькові", fsName(v.rep_last, v.rep_first, v.rep_mid)),
-    fsLine("Найменування посади", fsVal(v.rep_pos)),
-    fsLine("Контактний телефон", fsVal(v.rep_phone)),
-    h("h4", {}, "3. Опис ситуації"),
-    h("div", { class: "dl" }, fsVal(v.desc)),
-    h("h4", {}, "4. Ознаки насильства / поведінка дитини"),
-    ...fsChecks("signs", SIGNS),
-    h("h4", {}, "5. Вжиті заходи"),
-    ...fsChecks("measures", MEASURES)
+    { k: "b", t: "1. Інформація про дитину" },
+    { k: "p", t: "Прізвище, ім’я, по батькові: " + fsName(v.child_last, v.child_first, v.child_mid) },
+    { k: "p", t: "Вік дитини: " + fsVal(v.child_age) },
+    { k: "p", t: "Соціальний статус:" },
+    ...chk("child_status", CHILD_STATUS),
+    { k: "b", t: "2. Особа, яка повідомляє" },
+    { k: "p", t: "Прізвище, ім’я, по батькові: " + fsName(v.rep_last, v.rep_first, v.rep_mid) },
+    { k: "p", t: "Найменування посади: " + fsVal(v.rep_pos) },
+    { k: "p", t: "Контактний телефон: " + fsVal(v.rep_phone) },
+    { k: "b", t: "3. Опис ситуації" },
+    { k: "p", t: fsVal(v.desc) },
+    { k: "b", t: "4. Ознаки насильства / поведінка дитини" },
+    ...chk("signs", SIGNS),
+    { k: "b", t: "5. Вжиті заходи" },
+    ...chk("measures", MEASURES)
   ];
 }
 
-// Документ етапу 1: лист до поліції, служби і двох постійних адресатів
-function fsDoc1() {
+// Адресати розбиті на листи по <= 4 адресати (ДСТУ 4163:2020, розд. 5.15)
+function fsStage1Chunks() {
+  const all = fsRecipientsStage1();
+  const out = [];
+  for (let i = 0; i < all.length; i += MAX_ADDRESSEES) out.push(all.slice(i, i + MAX_ADDRESSEES));
+  return out;
+}
+
+// Лист етапу 1: один лист на групу адресатів
+function fsLetterSpec(group, num, total) {
   const v = FS.values;
   const ctx = fsHromadaCtx();
-  return h("div", { class: "doc", id: "fs-doc1" },
-    h("div", { class: "ref" }, "Етап 1. Повідомлення органам"),
-    h("div", { class: "dl" }, "Кому:"),
-    ...fsAddrRows(fsRecipientsStage1()),
-    h("h3", {}, "ПОВІДОМЛЕННЯ про виявлений випадок насильства або жорстокого поводження з дитиною"),
-    fsLine("Дата події або виявлення", fsVal(v.event_date)),
-    fsLine("Громада", ctx ? ctx.hromada.name : "________________"),
-    ...(FS.district ? [fsLine("Район міста", FS.district)] : []),
-    fsLine("Місце виявлення", FS.scenario === "A"
-      ? "у закладі, установі чи організації: " + fsVal(fsInstitutionName())
-      : "поза закладом"),
-    ...fsBody(),
-    h("div", { class: "dl", style: "margin-top:20px" }, "Підпис: ______________   Дата: ____________")
-  );
+  const place = FS.scenario === "A"
+    ? "у закладі, установі чи організації: " + fsVal(fsInstitutionName())
+    : "поза закладом";
+  const signs = (v.signs || []).concat(v.signs_other ? [v.signs_other] : []).join("; ") || "не зазначено";
+  const measures = (v.measures || []).concat(v.measures_other ? [v.measures_other] : []).join("; ") || "не зазначено";
+  const addressees = group.map(c => c.name + (c.email ? ", " + c.email : ", адреса уточнюється"));
+  return [
+    { k: "c", t: ORG.nameCaps, b: true, s: 12 },
+    { k: "c", t: "Адреса: " + ORG.address + "; тел. " + ORG.phone + "; e-mail: " + ORG.email, s: 10 },
+    { k: "c", t: "Код ЄДРПОУ " + ORG.edrpou, s: 10 },
+    { k: "g", n: 2 },
+    { k: "lr", l: fsToday(), r: "№ ____________" },
+    { k: "g", n: 1 },
+    { k: "at", lines: addressees },
+    { k: "g", n: 2 },
+    { k: "b", t: "Про виявлення ознак насильства щодо дитини" },
+    { k: "g", n: 1 },
+    { k: "p", t: "Повідомляємо, що " + fsVal(v.event_date) + " виявлено ознаки насильства щодо дитини: " + place + "." },
+    { k: "p", t: "Громада: " + (ctx ? ctx.hromada.name : "____") + (FS.district ? ", район міста: " + FS.district : "") + "." },
+    { k: "p", t: "Дитина: " + fsName(v.child_last, v.child_first, v.child_mid) + ", вік: " + fsVal(v.child_age) + "." },
+    { k: "p", t: "Ознаки: " + signs + "." },
+    { k: "p", t: "Вжиті заходи: " + measures + "." },
+    { k: "p", t: "Опис ситуації: " + fsVal(v.desc) + "." },
+    { k: "p", t: "Контактна особа: " + fsName(v.rep_last, v.rep_first, v.rep_mid) + ", " + fsVal(v.rep_pos) + ", тел. " + fsVal(v.rep_phone) + "." },
+    { k: "p", t: "Просимо вжити заходів відповідно до Порядку реагування на випадки насильства та жорстокого поводження з дітьми, затвердженого постановою Кабінету Міністрів України від 19.11.2025 № 1513." },
+    { k: "g", n: 2 },
+    { k: "sig", pos: "[посада]", name: "[П. І. Б.]" },
+    { k: "g", n: 2 },
+    { k: "sm", t: "Виконавець: " + fsName(v.rep_last, v.rep_first, v.rep_mid) + ", тел. " + fsVal(v.rep_phone) },
+    { k: "sm", t: "Лист " + num + " з " + total + "." }
+  ];
 }
 
-// Документ етапу 2: типова форма для закладу, де виявлено насильство (лише сценарій А)
-function fsDoc2() {
-  const v = FS.values;
-  const inst = fsInstitutionName();
-  return h("div", { class: "doc", id: "fs-doc2" },
-    h("div", { class: "ref" }, "Додаток 1 до Типової програми (постанова КМУ № 658)"),
-    h("div", { class: "inst" }, fsVal(inst)),
-    h("div", { class: "cap" }, "(найменування закладу, установи, організації, де виявлено насильство)"),
-    h("h3", {}, "ТИПОВА ФОРМА первинного повідомлення про підозру на випадок насильства щодо дитини"),
-    fsLine("Дата події або виявлення", fsVal(v.event_date)),
-    ...fsBody(),
-    h("div", { class: "dl", style: "margin-top:20px" }, "Підпис: ______________   Дата: ____________")
-  );
+// Документ етапу 2: первинне повідомлення для закладу (ДСТУ: назва виду, місце складення, дата, підпис)
+function fsStage2Spec() {
+  const inst = fsInstitutionName() || "[назва закладу]";
+  return [
+    { k: "c", t: inst.toUpperCase(), b: true, s: 12 },
+    { k: "c", t: "Довідкові дані: [адреса, телефон, e-mail закладу]", s: 10 },
+    { k: "g", n: 2 },
+    { k: "c", t: "ПЕРВИННЕ ПОВІДОМЛЕННЯ", b: true, s: 14 },
+    { k: "c", t: "про підозру на випадок насильства щодо дитини", s: 12 },
+    { k: "g", n: 1 },
+    { k: "lr", l: fsToday(), r: "№ ____________" },
+    { k: "p", t: "м. Дніпро", ind: 0 },
+    { k: "g", n: 1 },
+    { k: "b", t: "Про виявлення ознак насильства щодо дитини" },
+    { k: "g", n: 1 },
+    { k: "p", t: "Дата події або виявлення: " + fsVal(FS.values.event_date) + "." },
+    ...fsBodySpec(),
+    { k: "g", n: 2 },
+    { k: "sig", pos: "[посада]", name: "[П. І. Б.]" }
+  ];
 }
 
-// ----- PDF і відправка -----
-// Завантаження зовнішньої бібліотеки за потреби
+// Превʼю: той самий документ, що й у PDF
+function fsDocEl(spec, id) {
+  const wrap = h("div", { class: "doc", id: id });
+  for (const it of spec) {
+    if (it.k === "c") wrap.append(h("div", { style: "text-align:center;font-weight:" + (it.b ? "700" : "400") + ";font-size:" + ((it.s || 12) - 1) + "px" }, it.t));
+    else if (it.k === "b") wrap.append(h("div", { style: "font-weight:700;margin-top:8px" }, it.t));
+    else if (it.k === "p") wrap.append(h("div", { style: "margin-left:" + (it.ind == null ? 10 : it.ind) + "px;margin-top:4px" }, it.t));
+    else if (it.k === "lr") wrap.append(h("div", { style: "display:flex;justify-content:space-between" }, h("span", {}, it.l), h("span", {}, it.r)));
+    else if (it.k === "at") wrap.append(h("div", { style: "margin-left:45%;margin-top:6px" }, ...it.lines.map(l => h("div", {}, l))));
+    else if (it.k === "g") wrap.append(h("div", { style: "height:" + (it.n * 6) + "px" }));
+    else if (it.k === "sig") wrap.append(h("div", { style: "display:flex;justify-content:space-between;margin-top:14px" }, h("span", {}, it.pos), h("span", {}, "Особистий підпис"), h("span", {}, it.name)));
+    else if (it.k === "sm") wrap.append(h("div", { style: "font-size:11px;margin-top:4px" }, it.t));
+  }
+  return wrap;
+}
+
+// ----- PDF і відправка (ДСТУ 4163:2020: Times New Roman 12 pt, поля 30/10/20/20 мм) -----
 function fsLoadScript(url, ready) {
   return new Promise((resolve, reject) => {
     if (ready()) return resolve();
@@ -208,44 +277,68 @@ function fsLoadScript(url, ready) {
   });
 }
 
-// Створення PDF з тексту документа. Українські літери — через вбудований шрифт DejaVu.
-async function fsMakePdf(node) {
-  await fsLoadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => !!(window.jspdf && window.jspdf.jsPDF));
-  const fr = await fetch("fonts/DejaVuSans.ttf");
-  if (!fr.ok) throw new Error("не знайдено файл шрифту fonts/DejaVuSans.ttf");
-  const bytes = new Uint8Array(await fr.arrayBuffer());
+async function fsFontB64(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error("не знайдено файл шрифту " + path);
+  const bytes = new Uint8Array(await r.arrayBuffer());
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
 
+async function fsMakePdf(spec) {
+  await fsLoadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => !!(window.jspdf && window.jspdf.jsPDF));
+  const [regular, bold] = await Promise.all([
+    fsFontB64("fonts/LiberationSerif-Regular.ttf"),
+    fsFontB64("fonts/LiberationSerif-Bold.ttf")
+  ]);
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  doc.addFileToVFS("DejaVuSans.ttf", btoa(bin));
-  doc.addFont("DejaVuSans.ttf", "DejaVu", "normal");
-  doc.setFont("DejaVu", "normal");
+  doc.addFileToVFS("LSR.ttf", regular); doc.addFont("LSR.ttf", "Serif", "normal");
+  doc.addFileToVFS("LSB.ttf", bold); doc.addFont("LSB.ttf", "Serif", "bold");
 
-  const LEFT = 15, WIDTH = 180, BOTTOM = 280;
-  let y = 18;
-  const write = (text, size, center) => {
+  const L = 30, W = 170, R = 200, TOP = 20, BOTTOM = 277;
+  const PT = 0.3528; // мм на пункт
+  let y = TOP;
+  const ensure = step => { if (y + step > BOTTOM) { doc.addPage(); y = TOP; } };
+
+  // абзац: x - ліва межа, w - ширина; align: left | center | right
+  const para = (text, o) => {
+    const size = o.size || 12;
+    const step = size * PT * (o.lh || 1.5);
+    doc.setFont("Serif", o.bold ? "bold" : "normal");
     doc.setFontSize(size);
-    const lh = size * 0.36 + 1.8;
-    for (const ln of doc.splitTextToSize(text, WIDTH)) {
-      if (y > BOTTOM) { doc.addPage(); doc.setFont("DejaVu", "normal"); doc.setFontSize(size); y = 18; }
-      if (center) doc.text(ln, 105, y, { align: "center" }); else doc.text(ln, LEFT, y);
-      y += lh;
+    const lines = doc.splitTextToSize(String(text), o.w || W);
+    for (const ln of lines) {
+      ensure(step);
+      const x = o.align === "center" ? L + W / 2 : o.align === "right" ? R : (o.x || L) + (o.ind || 0);
+      doc.text(ln, x, y + size * PT, { align: o.align || "left" });
+      y += step;
     }
-    y += 1.5;
+  };
+  // кілька елементів в одному рядку (одна висота)
+  const row = (cells, size, lh) => {
+    const step = size * PT * (lh || 1.2);
+    ensure(step);
+    doc.setFontSize(size);
+    for (const c of cells) {
+      doc.setFont("Serif", c.bold ? "bold" : "normal");
+      const x = c.align === "right" ? R : c.x;
+      doc.text(String(c.t), x, y + size * PT, { align: c.align || "left" });
+    }
+    y += step;
   };
 
-  for (const el of node.children) {
-    const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-    if (!t) continue;
-    const cls = el.className || "";
-    if (el.tagName === "H3") write(t, 12, true);
-    else if (el.tagName === "H4") write(t, 10.5, false);
-    else if (cls.includes("ref") || cls.includes("cap")) write(t, 8.5, false);
-    else write(t, 10, false);
+  for (const it of spec) {
+    if (it.k === "c") para(it.t, { align: "center", bold: it.b, size: it.s || 12, lh: 1.15 });
+    else if (it.k === "b") para(it.t, { bold: true, size: 12, lh: 1.15 });
+    else if (it.k === "p") para(it.t, { ind: it.ind == null ? 10 : it.ind, size: 12, lh: 1.5 });
+    else if (it.k === "lr") row([{ t: it.l, x: L }, { t: it.r, x: R, align: "right" }], 12, 1.5);
+    else if (it.k === "at") { y += 2; for (const ln of it.lines) para(ln, { x: L + 60, w: 80, size: 12, lh: 1.15 }); y += 2; }
+    else if (it.k === "g") y += (it.n || 1) * 6;
+    else if (it.k === "sig") row([{ t: it.pos, x: L }, { t: "Особистий підпис", x: L + 60 }, { t: it.name, x: R, align: "right" }], 12, 1.5);
+    else if (it.k === "sm") para(it.t, { size: 10, lh: 1.2 });
   }
-
   return doc.output("datauristring").split(",")[1];
 }
 
@@ -265,22 +358,25 @@ async function fsShare(base64, name, title) {
   a.remove();
   return "downloaded";
 }
-async function fsSendStage(n) {
+
+// Відправка одного листа етапу 1 (індекс i) або документа етапу 2 (i = "2")
+async function fsSendDoc(which) {
   FS.error = "";
   try {
-    const node = document.getElementById(n === 1 ? "fs-doc1" : "fs-doc2");
-    const chars = (node.textContent || "").replace(/\s+/g, "").length;
-    const base64 = await fsMakePdf(node);
-    const kb = Math.round(base64.length * 0.75 / 1024);
-    FS.info = "Діагностика: у документі " + chars + " символів, розмір PDF " + kb + " КБ.";
-    const name = (n === 1 ? "Етап1_повідомлення_" : "Етап2_заклад_") + Date.now() + ".pdf";
-    await fsShare(base64, name, n === 1 ? "Повідомлення про насильство щодо дитини" : "Повідомлення закладу");
-    if (n === 1) FS.stage1Done = true; else FS.stage2Done = true;
+    const isStage2 = which === "2";
+    const groups = fsStage1Chunks();
+    const spec = isStage2 ? fsStage2Spec() : fsLetterSpec(groups[which], which + 1, groups.length);
+    const base64 = await fsMakePdf(spec);
+    const name = (isStage2 ? "Етап2_заклад_" : "Лист" + (which + 1) + "_") + Date.now() + ".pdf";
+    await fsShare(base64, name, isStage2 ? "Первинне повідомлення закладу" : "Повідомлення про насильство щодо дитини");
+    if (isStage2) FS.stage2Done = true;
+    else if (!FS.sentLetters.includes(which)) FS.sentLetters.push(which);
   } catch (e) {
     FS.error = "Не вдалося сформувати документ: " + (e.message || e) + ". Спробуйте ще раз.";
   }
   render();
 }
+
 function fsFinish() {
   FS = freshState();
   render();
@@ -493,27 +589,31 @@ function fsFormView(v) {
 function fsPreviewView(v) {
   const ctx = fsHromadaCtx();
   const isA = FS.scenario === "A";
-  const stage1Recipients = fsRecipientsStage1();
+  const groups = fsStage1Chunks();
+  const allLetters = FS.sentLetters.length === groups.length;
   const kids = [
     h("p", { class: "crumb" }, h("a", { onclick: () => { FS.view = "form"; render(); } }, "← Редагувати"), " / Перегляд"),
     h("h2", {}, "Перегляд документів"),
     fsNote(),
     h("div", { class: "stage" },
       h("b", {}, "Що далі"),
-      h("small", {}, "1. Перевірте документ. Потім натисніть «Сформувати PDF і надіслати»."),
+      h("small", {}, "1. Перевірте кожний документ. Потім натисніть «Сформувати PDF і надіслати»."),
       h("small", {}, "2. Підпишіть документ одним зі способів: роздрукуйте, підпишіть і сфотографуйте або відскануйте; або підпишіть електронним ключем на сайті Центрального засвідчувального органу (czo.gov.ua/sign): натисніть «Підписати документ», оберіть спосіб підписання, завантажте файл, підпишіть і збережіть; або підпишіть через Дію (diia.gov.ua/services/pidpisannya-dokumentiv)."),
-      h("small", {}, "3. Надішліть підписаний файл на адреси з етапів вище з офіційної пошти закладу.")),
-    FS.info ? h("div", { class: "note" }, FS.info) : "",
-    FS.error ? h("div", { class: "err" }, FS.error) : "",
-    h("div", { class: "stage" },
-      h("b", {}, "Етап 1. Поліція, служба та органи"),
-      h("small", {}, "Громада: " + (ctx ? ctx.hromada.name : "")),
-      ...fsAddrRows(stage1Recipients)),
-    fsDoc1(),
-    FS.stage1Done
-      ? h("div", { class: "note" }, "Етап 1 передано до пошти.")
-      : h("button", { class: "btn", onclick: () => fsSendStage(1) }, "Сформувати PDF етапу 1 і надіслати"),
+      h("small", {}, "3. Надішліть підписаний файл на адреси з листів з офіційної пошти закладу.")),
+    FS.error ? h("div", { class: "err" }, FS.error) : ""
   ];
+  groups.forEach((group, i) => {
+    const sent = FS.sentLetters.includes(i);
+    kids.push(
+      h("div", { class: "stage" },
+        h("b", {}, "Лист " + (i + 1) + " з " + groups.length + ". Етап 1: органи"),
+        h("small", {}, "Громада: " + (ctx ? ctx.hromada.name : "") + (FS.district ? ", район міста: " + FS.district : "")),
+        ...group.map(c => h("small", {}, c.name + (c.email ? " — " + c.email : " — адреса уточнюється")))),
+      fsDocEl(fsLetterSpec(group, i + 1, groups.length), "fs-letter-" + i),
+      sent
+        ? h("div", { class: "note" }, "Лист " + (i + 1) + " передано до пошти.")
+        : h("button", { class: "btn", onclick: () => fsSendDoc(i) }, "Сформувати PDF листа " + (i + 1) + " і надіслати"));
+  });
   if (isA) {
     const inst = fsInstitutionName();
     const email = fsInstitutionEmail();
@@ -522,17 +622,16 @@ function fsPreviewView(v) {
         h("b", {}, "Етап 2. Заклад, де виявлено насильство"),
         h("small", {}, inst || "Назву закладу не вказано"),
         h("small", {}, "Адреса закладу: " + (email || "не внесена, надішліть за наявними контактами або зверніться до служби у справах дітей"))),
-      fsDoc2(),
+      fsDocEl(fsStage2Spec(), "fs-doc2"),
       FS.stage2Done
         ? h("div", { class: "note" }, "Етап 2 передано до пошти.")
-        : (FS.stage1Done
-            ? h("button", { class: "btn", onclick: () => fsSendStage(2) }, "Сформувати PDF етапу 2 і надіслати")
-            : h("p", { class: "note" }, "Етап 2 стає доступним після відправки етапу 1.")));
+        : (allLetters
+            ? h("button", { class: "btn", onclick: () => fsSendDoc("2") }, "Сформувати PDF етапу 2 і надіслати")
+            : h("p", { class: "note" }, "Етап 2 стає доступним після відправки всіх листів етапу 1.")));
   }
+  const stage2Ok = !isA || FS.stage2Done;
   kids.push(
-    (FS.stage1Done && (!isA || FS.stage2Done))
-      ? h("button", { class: "btn", onclick: fsFinish }, "Завершити і очистити дані")
-      : "",
+    (allLetters && stage2Ok) ? h("button", { class: "btn", onclick: fsFinish }, "Завершити і очистити дані") : "",
     h("button", { class: "btn ghost", onclick: () => { FS.view = "form"; render(); } }, "Внести зміни"));
   v.replaceChildren(...kids);
 }
