@@ -407,12 +407,12 @@ function renderFolder(v, pool, title, districts) {
   };
   v.replaceChildren(subCrumb(), h("h2", {}, title),
     ...MAIN_CATS.flatMap(main),
-    h("h3", {}, "Заклади та організації"),
-    ...FOLDER_CATS.map(cat => {
+    ...(districts.length ? [] : [h("h3", {}, "Заклади та організації")]),
+    ...(districts.length ? [] : FOLDER_CATS.map(cat => {
       const n = pool.filter(c => subCat(c) === cat).length;
       return h("div", { class: "card", onclick: () => subGo({ cat: cat }) },
         h("b", {}, cat), h("small", {}, n ? "Контактів: " + n : "Контакти ще не внесено"));
-    }),
+    })),
     districts.length ? h("div", { class: "card", onclick: () => subGo({ cat: "__districts" }) },
       h("b", {}, "Райони міста"), h("small", {}, "Районний поділ: " + districts.length)) : "");
 }
