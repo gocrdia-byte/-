@@ -436,9 +436,11 @@ function fsFinish() {
   const thanks = {
     hromadaId: FS.hromadaId,
     district: FS.district,
+    scenario: FS.scenario,
     instName: FS.scenario === "A" ? fsInstitutionName() : "",
     line: MOTIVATION[Math.floor(Math.random() * MOTIVATION.length)]
   };
+  fsLogEvent("сформовано", thanks.hromadaId, thanks.scenario);
   FS = freshState();
   FS.view = "thanks";
   FS.thanks = thanks;
@@ -477,6 +479,12 @@ function fsThanksView(v) {
     services.forEach(c => kids.push(fsThanksCard(c)));
     if (inst) kids.push(fsThanksCard(inst));
   }
+  const sentBox = h("input", { type: "checkbox" });
+  let sentLogged = false;
+  sentBox.onchange = () => {
+    if (sentBox.checked && !sentLogged) { sentLogged = true; fsLogEvent("надіслано за підтвердженням", t.hromadaId, t.scenario); }
+  };
+  kids.push(h("label", { class: "chk" }, sentBox, " Я надіслав(ла) звернення поштою"));
   kids.push(h("button", { class: "btn", onclick: () => { FS = freshState(); render(); } }, "Дякую"));
   v.replaceChildren(...kids);
 }
@@ -652,6 +660,14 @@ function fsConsentBlock() {
   });
   box.append(h("small", {}, "Кнопка «Продовжити» активна лише після відмітки всіх пунктів. Факт відмітки фіксується анонімно: дата і час, без ваших персональних даних."));
   return box;
+}
+
+async function fsLogEvent(event, hromadaId, scenario) {
+  if (!LOG_URL) return;
+  try {
+    await fetch(LOG_URL, { method: "POST", mode: "no-cors",
+      body: JSON.stringify({ ts: new Date().toISOString(), event: event, scenario: scenario || "", hromada: hromadaId || "", version: "1.1" }) });
+  } catch (e) { /* журнал не блокує роботу */ }
 }
 
 async function fsLog() {
