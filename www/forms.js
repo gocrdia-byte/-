@@ -22,7 +22,7 @@ const CONSENT = [
 
 const CAT_POLICE = "Поліція";
 const CAT_SERVICE = "Служба у справах дітей";
-const CAT_OTHER = ["Освіта", "Соціальний захист", "Охорона здоров’я", "Інші суб’єкти"];
+const CAT_OTHER = ["Освіта", "Охорона здоров’я та реабілітація", "Соціальний захист", "Притулки та центри для постраждалих", "Інші суб’єкти"];
 
 const CHILD_STATUS = ["Дитина з інвалідністю", "Дитина-сирота", "Дитина, позбавлена батьківського піклування"];
 const SIGNS = ["Тілесні ушкодження", "Страх, уникання контакту", "Розповіді про образи або тиск"];
@@ -89,7 +89,7 @@ function fsHromadaCtx() {
 function fsContacts(cats) {
   const ctx = fsHromadaCtx();
   if (!ctx) return [];
-  return ctx.hromada.contacts.filter(c => cats.includes(c.cat) && (!c.district || c.district === FS.district));
+  return ctx.hromada.contacts.filter(c => cats.includes(groupOf(c.cat)) && (!c.district || c.district === FS.district));
 }
 // Заклади для вибору в етапі 2: усі контакти громади (і району, якщо обрано),
 // крім поліції та служби у справах дітей. Категорія не відсікає заклад.
@@ -97,7 +97,7 @@ function fsInstitutions() {
   const ctx = fsHromadaCtx();
   if (!ctx) return [];
   return ctx.hromada.contacts.filter(c =>
-    c.cat !== CAT_POLICE && c.cat !== CAT_SERVICE &&
+    !["Поліція", "Служба у справах дітей", "Екстрене реагування"].includes(groupOf(c.cat)) &&
     (!c.district || c.district === FS.district));
 }
 function fsDistricts() {
@@ -379,9 +379,106 @@ async function fsSendDoc(which) {
   render();
 }
 
+const MOTIVATION = [
+  "Дякуємо. Ваша увага до дитини може стати для неї початком безпеки.",
+  "Дякуємо, що не пройшли повз. Саме так і будується захист дитинства.",
+  "Ви зробили важливий крок. Дитина має бути в безпеці, і ви допомогли цьому.",
+  "Ваша відповідальність сьогодні захищає чиєсь майбутнє.",
+  "Дякуємо за сміливість говорити про те, що мовчать багато дорослих.",
+  "Кожне повідомлення має значення. Ви це зробили.",
+  "Дякуємо, що звернули увагу. Уважність рятує дитинство.",
+  "Ви не залишили дитину наодинці з проблемою. Це дуже цінно.",
+  "Ваш голос може бути єдиним, який почула дитина. Дякуємо.",
+  "Безпека дитини починається з дорослих, які не байдужі. Дякуємо вам.",
+  "Ви зробили те, що має зробити кожен. Дякуємо.",
+  "Дякуємо за турботу, яку ви вклали сьогодні.",
+  "Ваш вчинок захищає дитину і допомагає всій громаді.",
+  "Дякуємо, що діємо, а не чекаємо.",
+  "Сміливість дорослого може змінити долю дитини. Дякуємо.",
+  "Дякуємо за відповідальність і довіру до системи захисту дітей.",
+  "Ви підтримали того, кому було страшно говорити. Дякуємо.",
+  "Кожна дитина заслуговує на безпечне дитинство. Ви зробили крок до цього.",
+  "Дякуємо за спокій і рішучість у складній ситуації.",
+  "Ви показали, що дорослі поруч є. Дякуємо.",
+  "Дякуємо, що не залишаєте ситуацію без уваги.",
+  "Ви зробили головне: повідомили. Далі за фахівцями.",
+  "Дякуємо за турботу про тих, хто ще не вміє захиститися сам.",
+  "Ваша дія важлива навіть тоді, коли результату ще не видно.",
+  "Дякуємо за чесність і небайдужість.",
+  "Дитинство стає безпечнішим завдяки таким людям, як ви.",
+  "Дякуємо, що знаєте, куди звернутися, і діяли.",
+  "Ви зробили те, що захищає. Дякуємо за це.",
+  "Дякуємо за мужність говорити про непросте.",
+  "Турбота про дитину починається з таких рішень. Дякуємо.",
+  "Дякуємо, що діти поруч із вами почуваються в безпеці.",
+  "Ваш крок може стати початком допомоги для цілої родини.",
+  "Дякуємо за довіру до служб, які допоможуть.",
+  "Ви підставили плече там, де це найпотрібніше. Дякуємо.",
+  "Дякуємо, що зважили на інтереси дитини понад усе.",
+  "Небайдужість — це сила громади. Дякуємо, що ви її проявили.",
+  "Дякуємо за відвагу і людяність.",
+  "Ви зробили важливу справу. Нехай вона дає результат.",
+  "Дякуємо за те, що поруч із дітьми є уважні дорослі.",
+  "Ви допомогли зробити світ трохи безпечнішим для дитини.",
+  "Дякуємо за відповідальне ставлення до захисту прав дитини.",
+  "Ваше повідомлення — це турбота, яку діти запам’ятають.",
+  "Дякуємо, що не мовчите, коли потрібна ваша допомога.",
+  "Ви обрали правильний шлях. Дякуємо.",
+  "Дякуємо за людяність у складний момент.",
+  "Завдяки таким крокам дитина має шанс на захист і підтримку.",
+  "Дякуємо за неспокій, який веде до дії.",
+  "Ви — частина системи, яка захищає дітей. Дякуємо.",
+  "Дякуємо, що діяли відповідально і спокійно.",
+  "Кожен такий крок повертає дітям впевненість у дорослих. Дякуємо."
+];
+
 function fsFinish() {
+  const thanks = {
+    hromadaId: FS.hromadaId,
+    district: FS.district,
+    instName: FS.scenario === "A" ? fsInstitutionName() : "",
+    line: MOTIVATION[Math.floor(Math.random() * MOTIVATION.length)]
+  };
   FS = freshState();
+  FS.view = "thanks";
+  FS.thanks = thanks;
   render();
+}
+
+function fsFindHromada(id) {
+  if (!DATA || !id) return null;
+  for (const r of DATA.regions) {
+    const g = r.hromady.find(x => x.id === id);
+    if (g) return g;
+  }
+  return null;
+}
+
+function fsThanksCard(c) {
+  return h("div", { class: "card" },
+    h("b", {}, c.name),
+    c.note ? h("small", {}, c.note) : "",
+    c.phone ? h("a", { class: "btn", href: "tel:" + c.phone.replace(/[^+\d]/g, "") }, "📞 " + c.phone) : "",
+    c.email ? h("a", { class: "btn ghost", href: "mailto:" + c.email }, "✉ " + c.email) : "");
+}
+
+function fsThanksView(v) {
+  const t = FS.thanks || {};
+  const g = fsFindHromada(t.hromadaId);
+  const all = g ? g.contacts.filter(c => !c.district || c.district === t.district) : [];
+  const services = all.filter(c => ["Поліція", "Служба у справах дітей"].includes(groupOf(c.cat)) && (c.phone || c.email));
+  const inst = t.instName ? all.find(c => c.name === t.instName && (c.phone || c.email)) : null;
+  const kids = [
+    h("h2", {}, "Дякуємо"),
+    h("div", { class: "stage" }, h("b", {}, t.line || "Дякуємо за вашу небайдужість.")),
+  ];
+  if (services.length || inst) {
+    kids.push(h("h3", {}, "Контакти для звернення"));
+    services.forEach(c => kids.push(fsThanksCard(c)));
+    if (inst) kids.push(fsThanksCard(inst));
+  }
+  kids.push(h("button", { class: "btn", onclick: () => { FS = freshState(); render(); } }, "Дякую"));
+  v.replaceChildren(...kids);
 }
 
 // ----- перевірка полів -----
@@ -511,10 +608,10 @@ function fsMenuView(v) {
   v.replaceChildren(
     h("h2", {}, "Повідомлення про насильство"),
     fsNote(),
-    h("div", { class: "sc", onclick: () => { FS = freshState(); FS.scenario = "A"; FS.view = "region"; render(); } },
-      h("b", {}, SCENARIOS.A.title), h("small", {}, "Два етапи: спочатку поліція, служба і органи, потім заклад, де виявлено насильство.")),
-    h("div", { class: "sc", onclick: () => { FS = freshState(); FS.scenario = "B"; FS.view = "region"; render(); } },
-      h("b", {}, SCENARIOS.B.title), h("small", {}, "Один лист: поліція, служба у справах дітей, Держдіти та Нацсоцслужба.")),
+    h("button", { class: "btn", onclick: () => { FS = freshState(); FS.scenario = "A"; FS.view = "region"; render(); } }, SCENARIOS.A.title),
+    h("p", { class: "note" }, "Два етапи: спочатку поліція, служба та органи, потім заклад, де виявлено насильство."),
+    h("button", { class: "btn", onclick: () => { FS = freshState(); FS.scenario = "B"; FS.view = "region"; render(); } }, SCENARIOS.B.title),
+    h("p", { class: "note" }, "Одне звернення: поліція, служба у справах дітей і державні органи."),
     h("p", { class: "note" }, "Дані, які ви вносите, зберігаються тільки на цьому телефоні під час роботи і видаляються після відправки.")
   );
 }
@@ -643,6 +740,7 @@ function fsPreviewView(v) {
 function formsView() {
   const v = document.getElementById("view");
   if (FS.view === "menu") return fsMenuView(v);
+  if (FS.view === "thanks") return fsThanksView(v);
   if (FS.view === "region") return fsRegionView(v);
   if (FS.view === "form") return fsFormView(v);
   if (FS.view === "preview") return fsPreviewView(v);
