@@ -68,6 +68,25 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
   nav#tabs button.on{color:#2B0B6F;background:#E8DFFF}
   nav#tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   h2{color:#2B0B6F}
+
+  /* ===== Єдиний вигляд кнопок ===== */
+  body .btn, body button.btn, body a.btn, body a.call {
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    width:100%; box-sizing:border-box; min-height:48px; margin:12px 0 4px; padding:12px 18px;
+    border:0; border-radius:12px; background:#2B0B6F; color:#fff; cursor:pointer;
+    font:600 15px Montserrat,system-ui,sans-serif; text-align:center; text-decoration:none;
+    box-shadow:0 3px 8px rgba(43,11,111,.18); transition:background .15s, transform .08s;
+    -webkit-tap-highlight-color:transparent;
+  }
+  body .btn:hover, body button.btn:hover, body a.btn:hover, body a.call:hover { background:#6A3FD1; }
+  body .btn:active, body button.btn:active, body a.btn:active, body a.call:active { transform:scale(.98); }
+  body .btn.ghost, body button.btn.ghost { background:#E8DFFF; color:#2B0B6F; box-shadow:none; }
+  body .btn.ghost:hover, body button.btn.ghost:hover { background:#DCD0FA; }
+  body a.call { margin-top:10px; }
+  body .btn:disabled, body button.btn:disabled { opacity:.5; cursor:not-allowed; background:#8E86A8; }
+  body .card[onclick], body .sc[onclick], body .emg, body a.card { cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  body .card[onclick]:hover, body .sc[onclick]:hover { border-color:#6A3FD1; }
+  body nav#tabs button { cursor:pointer; }
 </style>
 </head>
 <body>
