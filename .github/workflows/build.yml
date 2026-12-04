@@ -32,7 +32,7 @@ jobs:
         run: npx cap sync android
 
       - name: Створити іконки застосунку з assets/icon.png
-        run: npx @capacitor/assets generate --android --iconBackgroundColor "#2A0051" --iconBackgroundColorDark "#2A0051"
+        run: npx @capacitor/assets generate --android --iconBackgroundColor "#FFFFFF" --iconBackgroundColorDark "#FFFFFF"
 
       - name: Зібрати APK
         working-directory: android
