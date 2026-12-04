@@ -351,7 +351,7 @@ function renderTabs() {
 function moreView() {
   document.getElementById("view").replaceChildren(
     h("h2", {}, "Корисні матеріали"), h("p", { class: "note" }, "Методичні рекомендації, нормативні акти та правові документи системи."),
-    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
+    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["test", "Самоперевірка"], ["team", "Шаблон міждисциплінарної команди"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
       .map(([id, label]) => h("div", { class: "card", onclick: () => { state.tab = id; render(); } }, h("b", {}, label))));
 }
 
@@ -362,6 +362,8 @@ function emgView() {
     ...EMG.map(e => h("a", { class: "emg" + (e.first ? " first" : ""), href: "tel:" + e.tel },
       h("span", { class: "n" }, e.n), h("span", { class: "d" }, e.d))),
     h("a", { class: "btn", onclick: () => { state.tab = "alg"; state.algRole = "subject"; render(); } }, "Що робити зараз →"),
+    h("a", { class: "btn ghost", onclick: () => { state.tab = "route"; state.route = null; render(); } }, "Куди звернутися? →"),
+    h("a", { class: "btn ghost", onclick: () => { state.tab = "timer"; render(); } }, "Таймер трьох годин →"),
     h("div", { class: "warn" }, "Номери перевіряйте на актуальність перед використанням. Матеріали мають роз’яснювальний характер.")
   );
 }
@@ -573,7 +575,7 @@ function subView() {
   }
 
   if (!state.region) {
-    v.replaceChildren(h("h2", {}, "Суб’єкти"), h("p", { class: "note" }, "Оберіть район, потім громаду."),
+    v.replaceChildren(h("h2", {}, "Суб’єкти"), searchBlock(), h("p", { class: "note" }, "Оберіть район, потім громаду."),
       ...DATA.regions.map(r => h("div", { class: "card", onclick: () => subGo({ region: r.id, hromada: null, district: null, cat: null }) }, h("b", {}, r.name))),
       h("div", { class: "card", onclick: () => subGo({ oblast: true }) },
         h("b", {}, "Органи державної влади"),
@@ -643,10 +645,171 @@ function docView() {
     ...d.blocks.map(b => h("p", { class: b.t === "h" ? "docp hd" : "docp" }, b.x)));
 }
 
+// ================= Пошук =================
+function searchBlock() {
+  const wrap = h("div", { class: "fld" });
+  const inp = h("input", { type: "search", class: "fin", placeholder: "Пошук установи або громади" });
+  const box = h("div", {});
+  inp.oninput = () => renderSearchResults(box, inp.value.trim());
+  wrap.append(inp, box);
+  return wrap;
+}
+function renderSearchResults(box, q) {
+  box.replaceChildren();
+  if (!q || !DATA) return;
+  const ql = q.toLowerCase();
+  const found = [];
+  for (const r of DATA.regions) for (const g of r.hromady) {
+    if (g.name.toLowerCase().includes(ql)) found.push({ type: "Громада", name: g.name, sub: r.name, go: () => subGo({ region: r.id, hromada: g.id, district: null, cat: null, oblast: false }) });
+    for (const c of g.contacts) if (c.name.toLowerCase().includes(ql))
+      found.push({ type: "Установа", name: c.name, sub: g.name + (c.district ? ", " + c.district : ""), go: () => subGo({ region: r.id, hromada: g.id, district: c.district || null, cat: null, oblast: false }) });
+  }
+  found.slice(0, 40).forEach(f => box.append(h("div", { class: "card", onclick: f.go }, h("small", {}, f.type), h("b", {}, f.name), h("small", {}, f.sub))));
+  if (!found.length) box.append(h("p", { class: "status" }, "Нічого не знайдено."));
+}
+
+// ================= Куди звернутися? =================
+const ROUTE_SITS = [
+  { id: "phys", t: "Фізичне насильство", urgent: true, cats: ["Поліція", "Охорона здоров’я та реабілітація", "Служба у справах дітей", "Притулки та центри для постраждалих"] },
+  { id: "sex", t: "Сексуальне насильство", urgent: true, cats: ["Поліція", "Охорона здоров’я та реабілітація", "Служба у справах дітей", "Притулки та центри для постраждалих"] },
+  { id: "dom", t: "Домашнє насильство", urgent: true, cats: ["Поліція", "Служба у справах дітей", "Охорона здоров’я та реабілітація", "Притулки та центри для постраждалих"] },
+  { id: "dig", t: "Цифрове насильство (чати, фото, погрози)", urgent: true, cats: ["Поліція", "Служба у справах дітей"] },
+  { id: "psy", t: "Психологічне насильство (образи, цькування)", urgent: false, cats: ["Служба у справах дітей", "Соціальний захист", "Притулки та центри для постраждалих"] },
+  { id: "neg", t: "Нехтування потребами дитини", urgent: false, cats: ["Служба у справах дітей", "Соціальний захист"] }
+];
+function routeView() {
+  const v = document.getElementById("view");
+  if (!state.route) state.route = { sit: null, region: null, hromada: null };
+  const R = state.route;
+  const back = () => { state.tab = "emg"; state.route = null; render(); };
+  if (!R.sit) {
+    v.replaceChildren(h("p", { class: "crumb" }, h("a", { onclick: back }, "← Екстрено"), " / Куди звернутися"),
+      h("h2", {}, "Оберіть ситуацію"),
+      ...ROUTE_SITS.map(s => h("div", { class: "card", onclick: () => { R.sit = s.id; render(); } }, h("b", {}, s.t))));
+    return;
+  }
+  const sit = ROUTE_SITS.find(x => x.id === R.sit);
+  if (!R.region) {
+    v.replaceChildren(h("p", { class: "crumb" }, h("a", { onclick: back }, "← Екстрено"), " / ", h("a", { onclick: () => { R.sit = null; render(); } }, "Ситуація"), " / Район"),
+      h("h2", {}, "Оберіть район"),
+      ...(DATA ? DATA.regions : []).map(r => h("div", { class: "card", onclick: () => { R.region = r.id; render(); } }, h("b", {}, r.name))));
+    return;
+  }
+  const reg = DATA.regions.find(x => x.id === R.region);
+  if (!R.hromada) {
+    v.replaceChildren(h("p", { class: "crumb" }, h("a", { onclick: () => { R.region = null; render(); } }, "← Райони")),
+      h("h2", {}, "Оберіть громаду"),
+      ...reg.hromady.map(g => h("div", { class: "card", onclick: () => { R.hromada = g.id; render(); } }, h("b", {}, g.name))));
+    return;
+  }
+  const g = reg.hromady.find(x => x.id === R.hromada);
+  const kids = [
+    h("p", { class: "crumb" }, h("a", { onclick: () => { R.hromada = null; render(); } }, "← Громади"), " / " + g.name),
+    h("h2", {}, sit.t)
+  ];
+  if (sit.urgent) kids.push(h("div", { class: "warn" }, h("b", {}, "Небезпека зараз:"), " 112, 102 (поліція), 103 (швидка). Спершу безпека, потім звернення."));
+  for (const cat of sit.cats) {
+    const list = g.contacts.filter(c => groupOf(c.cat) === cat && (!c.district || c.district === R.district));
+    kids.push(h("h3", {}, cat));
+    kids.push(...(list.length ? list.map(contactCard) : [h("p", { class: "status" }, "Контакти ще не внесено.")]));
+  }
+  kids.push(h("p", { class: "note" }, "Порядок дій для кожної ролі — у розділі «Алгоритми»."));
+  v.replaceChildren(...kids);
+}
+
+// ================= Таймер трьох годин =================
+function timerView() {
+  const v = document.getElementById("view");
+  if (window.__timerInt) { clearInterval(window.__timerInt); window.__timerInt = null; }
+  const LIMIT = 3 * 60 * 60 * 1000;
+  let start = state.timerStart || null;
+  const out = h("div", { class: "stage" }, h("b", {}, start ? "" : "Таймер не запущено"));
+  const btns = h("div", {});
+  const draw = () => {
+    if (!start) { out.replaceChildren(h("b", {}, "Таймер не запущено")); return; }
+    const left = LIMIT - (Date.now() - start);
+    const abs = Math.abs(left);
+    const hh = String(Math.floor(abs / 3600000)).padStart(2, "0");
+    const mm = String(Math.floor((abs % 3600000) / 60000)).padStart(2, "0");
+    const ss = String(Math.floor((abs % 60000) / 1000)).padStart(2, "0");
+    out.replaceChildren(
+      h("b", {}, left >= 0 ? "Залишилось: " + hh + ":" + mm + ":" + ss : "Строк минув: " + hh + ":" + mm + ":" + ss),
+      h("small", {}, "Строк письмового повідомлення батьків, поліції та служби — 3 години з моменту виявлення ознак (Порядок № 1513, п. 5)."));
+  };
+  const startBtn = h("button", { class: "btn", onclick: () => { start = Date.now(); state.timerStart = start; draw(); } }, start ? "Перезапустити" : "Почати відлік (виявлено зараз)");
+  const resetBtn = h("button", { class: "btn ghost", onclick: () => { start = null; state.timerStart = null; draw(); } }, "Скинути");
+  btns.append(startBtn, resetBtn);
+  v.replaceChildren(h("h2", {}, "Таймер трьох годин"),
+    h("p", { class: "note" }, "Натисніть у момент, коли виявлено ознаки насильства. Відлік зберігається, поки не закрито застосунок."),
+    out, btns);
+  draw();
+  window.__timerInt = setInterval(() => { if (state.tab !== "timer") { clearInterval(window.__timerInt); return; } draw(); }, 1000);
+}
+
+// ================= Самоперевірка =================
+const SELF_TEST = [
+  { q: "Скільки часу має бути до письмового повідомлення батьків (крім кривдників), поліції та служби у справах дітей після виявлення ознак?", o: ["3 години", "1 доба", "3 робочі дні"], a: 0, e: "Порядок № 1513, п. 5: не пізніше трьох годин з моменту виявлення ознак." },
+  { q: "Хто має звернутися до поліції, якщо працівник виявив ознаки насильства?", o: ["Лише керівник", "Працівник невідкладно, незалежно від рішення керівника", "Лише служба у справах дітей"], a: 1, e: "Порядок № 1513, п. 4: працівник невідкладно звертається до поліції." },
+  { q: "Чи потрібні докази, щоб повідомити про насильство?", o: ["Так, обов’язково", "Ні, достатньо ознак і підозри", "Лише з письмової згоди батьків"], a: 1, e: "Механізм побудований на підозрі; докази збирають поліція і служби." },
+  { q: "Хто встановлює факт булінгу?", o: ["Комісія закладу", "Суд, що набрав законної сили", "Керівник закладу"], a: 1, e: "Наказ МОН № 961: факт булінгу встановлює лише суд. Комісія працює з ознаками." },
+  { q: "За який період рахують систематичність булінгу?", o: ["1 місяць", "12 місяців (двічі і більше)", "3 роки"], a: 1, e: "Наказ МОН № 961, розд. I, п. 9: двічі чи більше протягом 12 місяців." },
+  { q: "Хто очолює комісію з розгляду випадків?", o: ["Будь-який працівник", "Керівник, крім випадку, коли повідомлення стосується його самого", "Секретар комісії"], a: 1, e: "Порядок № 1513, п. 7: керівник, щодо якого надійшло повідомлення, не може бути головою." },
+  { q: "Яка мінімальна кількість членів комісії?", o: ["3", "5", "7"], a: 1, e: "Порядок № 1513, п. 6: не менше п’яти осіб." },
+  { q: "Скільки часу має мати керівник, щоб розглянути повідомлення?", o: ["Протягом однієї доби з дня надходження", "Протягом тижня", "До кінця місяця"], a: 0, e: "Порядок № 1513, п. 5." }
+];
+function testView() {
+  const v = document.getElementById("view");
+  const score = { ok: 0 };
+  const answered = {};
+  const box = h("div", {});
+  const showResult = () => {
+    const total = SELF_TEST.length;
+    const n = Object.keys(answered).filter(k => answered[k]).length;
+    box.replaceChildren(h("div", { class: "stage" }, h("b", {}, "Результат: " + score.ok + " з " + total)),
+      h("p", { class: "note" }, "Кожна відповідь з поясненням і посиланням на акт. Перегляньте розділ, де пояснення не збіглося з вашою відповіддю."));
+  };
+  SELF_TEST.forEach((t, i) => {
+    const opts = t.o.map((txt, j) => h("button", { class: "btn ghost", onclick: () => {
+      if (answered[i] !== undefined) return;
+      answered[i] = j;
+      if (j === t.a) score.ok++;
+      const exp = h("div", { class: j === t.a ? "tip" : "warn" }, h("b", {}, j === t.a ? "Правильно. " : "Неправильно. "), t.e);
+      box.append(exp);
+      if (Object.keys(answered).length === SELF_TEST.length) showResult();
+    }}, txt));
+    box.append(h("div", { class: "card" }, h("b", {}, (i + 1) + ". " + t.q), ...opts));
+  });
+  v.replaceChildren(h("h2", {}, "Самоперевірка"), h("p", { class: "note" }, "Оберіть відповідь. Після відповіді з’явиться пояснення."), box);
+}
+
+// ================= Шаблон міждисциплінарної команди =================
+function teamView() {
+  document.getElementById("view").replaceChildren(
+    h("h2", {}, "Міждисциплінарна команда"),
+    h("p", { class: "note" }, "Команда працює над випадком разом: кожен фахівець виконує свою роль. Склад затверджується наказом."),
+    h("div", { class: "tbl" }, h("table", {},
+      h("thead", {}, h("tr", {}, h("th", {}, "Роль"), h("th", {}, "Що робить"))),
+      h("tbody", {},
+        h("tr", {}, h("td", {}, "Координатор (служба у справах дітей)"), h("td", {}, "Веде випадок, погоджує план соціального супроводу, координує строки")),
+        h("tr", {}, h("td", {}, "Психолог"), h("td", {}, "Оцінює психологічний стан, бере участь у бесіді з дитиною за її згодою")),
+        h("tr", {}, h("td", {}, "Соціальний працівник"), h("td", {}, "Оцінює потреби, організовує соціальні послуги")),
+        h("tr", {}, h("td", {}, "Поліція"), h("td", {}, "Заходи безпеки, терміновий заборонний припис, матеріали для відповідальності")),
+        h("tr", {}, h("td", {}, "Заклад (освіта або охорона здоров’я)"), h("td", {}, "Фіксує факт, повідомляє, надає допомогу в межах закладу")),
+        h("tr", {}, h("td", {}, "Секретар"), h("td", {}, "Веде протокол і контрольну таблицю заходів"))))),
+    h("div", { class: "stage" }, h("b", {}, "Текст наказу (шаблон)"),
+      h("small", {}, "Про створення міждисциплінарної команди з випадку [дата]. На підставі пункту 5 Порядку № 1513 створити команду у складі: [прізвище, посада, роль]. Координатор: [прізвище]. Строк роботи: [дата]. Контроль за виконанням залишаю за собою. [Підпис, дата]")),
+    h("p", { class: "note" }, "Склад — без персональних даних дітей. Персональні дані фіксує служба за своїм порядком.")
+  );
+}
+
 function render() {
   renderTabs();
   if (state.docId) return docView();
   if (state.tab === "more") return moreView();
+  if (state.tab === "route") return routeView();
+  if (state.tab === "timer") return timerView();
+  if (state.tab === "test") return testView();
+  if (state.tab === "team") return teamView();
   if (state.tab === "forms") return window.formsView();
   if (state.tab === "emg") return emgView();
   if (state.tab === "alg") return algView();
