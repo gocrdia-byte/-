@@ -7,14 +7,14 @@ on:
 
 jobs:
   android:
-    name: Android APK (для тестування)
+    name: Android APK та AAB
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - uses: actions/setup-java@v4
         with:
@@ -34,6 +34,9 @@ jobs:
       - name: Створити іконки застосунку з assets/icon.png
         run: npx @capacitor/assets generate --android --iconBackgroundColor "#FFFFFF" --iconBackgroundColorDark "#FFFFFF"
 
+      - name: Встановити номер версії
+        run: sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
+
       - name: Зібрати APK
         working-directory: android
         run: |
@@ -46,24 +49,24 @@ jobs:
           name: android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-  desktop:
-    name: Windows-інсталятор (для ноутбука)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
+      - name: Зібрати AAB
+        working-directory: android
+        run: ./gradlew bundleRelease
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+      - name: Підписати AAB
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Не додано секрети KEYSTORE_BASE64 та KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env KEYSTORE_PASSWORD android/app/build/outputs/bundle/release/app-release.aab upload
 
-      - name: Встановити залежності
-        run: npm install
-
-      - name: Зібрати інсталятор
-        run: npm run desktop:build
-
-      - name: Зберегти інсталятор для завантаження
+      - name: Зберегти AAB для Play Market
         uses: actions/upload-artifact@v4
         with:
-          name: windows-installer
-          path: dist/*.exe
+          name: android-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
