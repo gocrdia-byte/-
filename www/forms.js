@@ -48,14 +48,14 @@ function freshState() {
 (function addFormsStyles() {
   const css = `
     .fld{margin:12px 0}
-    .fl-label{display:block;font-weight:600;font-size:14px;color:#2A0051;margin-bottom:4px}
-    .fin{width:100%;border:1px solid #E3DAF2;border-radius:8px;padding:10px;font:14px Montserrat,system-ui,sans-serif;background:#fff;color:#1A1208}
+    .fl-label{display:block;font-weight:600;font-size:14px;color:#2B0B6F;margin-bottom:4px}
+    .fin{width:100%;border:1px solid #DCD6F0;border-radius:8px;padding:10px;font:14px Montserrat,system-ui,sans-serif;background:#fff;color:#1B1442}
     textarea.fin{min-height:110px;resize:vertical}
     .chk{display:block;font-size:14px;margin:6px 0;line-height:1.4}
     .chk input{transform:scale(1.2);margin-right:8px}
-    button.btn{width:100%;border:0;font:600 15px Montserrat,system-ui,sans-serif;cursor:pointer;display:block;text-align:center;background:#2A0051;color:#fff;border-radius:10px;padding:12px;margin:12px 0}
-    button.btn.ghost{background:#EADCFF;color:#2A0051}
-    .doc{background:#fff;border:1px solid #E3DAF2;border-radius:6px;padding:18px;font:13px "Times New Roman","Liberation Serif",serif;line-height:1.5;color:#000;margin:10px 0}
+    button.btn{width:100%;border:0;font:600 15px Montserrat,system-ui,sans-serif;cursor:pointer;display:block;text-align:center;background:#2B0B6F;color:#fff;border-radius:10px;padding:12px;margin:12px 0}
+    button.btn.ghost{background:#E8DFFF;color:#2B0B6F}
+    .doc{background:#fff;border:1px solid #DCD6F0;border-radius:6px;padding:18px;font:13px "Times New Roman","Liberation Serif",serif;line-height:1.5;color:#000;margin:10px 0}
     .doc h3{font-size:14px;text-align:center;margin:14px 0}
     .doc h4{font-size:13px;margin:14px 0 4px}
     .doc .ref{font-size:10px;text-align:right;color:#444}
@@ -63,13 +63,13 @@ function freshState() {
     .doc .cap{text-align:center;font-size:10px;color:#444}
     .doc .dl{margin:3px 0}
     .doc .dv{font-weight:600}
-    .err{background:#FFF6F7;border:1px solid #F6D0D4;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13.5px;color:#B0202A}
-    .stage{border-left:4px solid #6E3FB3;background:#F3EEFA;border-radius:10px;padding:12px 14px;margin:12px 0}
-    .stage b{color:#2A0051}
-    .stage small{display:block;font-size:13px;color:#5E5673;margin-top:4px;line-height:1.45}
-    .sc{background:#fff;border:1px solid #E3DAF2;border-left:4px solid #6E3FB3;border-radius:12px;padding:14px 16px;margin:9px 0;cursor:pointer}
+    .err{background:#FFF5F7;border:1px solid #F8C9D3;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13.5px;color:#B8325A}
+    .stage{border-left:4px solid #6A3FD1;background:#F5F7FF;border-radius:10px;padding:12px 14px;margin:12px 0}
+    .stage b{color:#2B0B6F}
+    .stage small{display:block;font-size:13px;color:#5B5680;margin-top:4px;line-height:1.45}
+    .sc{background:#fff;border:1px solid #DCD6F0;border-left:4px solid #6A3FD1;border-radius:12px;padding:14px 16px;margin:9px 0;cursor:pointer}
     .sc b{display:block;font-size:15px}
-    .sc small{display:block;color:#5E5673;font-size:13px;margin-top:4px;line-height:1.45}
+    .sc small{display:block;color:#5B5680;font-size:13px;margin-top:4px;line-height:1.45}
   `;
   const st = document.createElement("style");
   st.textContent = css;

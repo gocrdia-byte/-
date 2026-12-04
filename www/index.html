@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--deep:#2A0051;--violet:#8700FF;--violet-soft:#6E3FB3;--red:#FF2936;--lilac:#F3EEFA;--lilac2:#EADCFF;--line:#E3DAF2;--text:#1A1208;--muted:#5E5673}
+:root{--deep:#2B0B6F;--violet:#6A3FD1;--violet-soft:#6A3FD1;--red:#FF5B7F;--lilac:#F5F7FF;--lilac2:#E8DFFF;--line:#DCD6F0;--text:#1B1442;--muted:#5B5680}
 *{box-sizing:border-box}
 body{margin:0;font-family:Montserrat,system-ui,sans-serif;color:var(--text);background:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-header{background:var(--deep);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#8700FF,#FF2936) 1}
+header{background:var(--deep);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#6A3FD1,#FF5B7F) 1}
 header .logo{height:52px;width:auto;max-width:78%}
 header .oblast{height:40px;width:auto;margin-left:auto;background:#fff;border-radius:6px;padding:3px}
 header .t{font-weight:700;font-size:16px;line-height:1.2}
@@ -41,8 +41,8 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
 .bul li{margin:4px 0}
 .tip{background:var(--lilac);border-radius:10px;padding:11px 14px;margin:12px 0;font-size:13.5px;line-height:1.55;color:var(--text)}
 .tip b{color:var(--deep)}
-.warn{background:#FFF6F7;border:1px solid #F6D0D4;border-radius:10px;padding:11px 14px;margin:12px 0;font-size:13.5px;line-height:1.55}
-.warn b{color:#B0202A}
+.warn{background:#FFF5F7;border:1px solid #F8C9D3;border-radius:10px;padding:11px 14px;margin:12px 0;font-size:13.5px;line-height:1.55}
+.warn b{color:#B8325A}
 .tbl{overflow-x:auto;margin:10px 0 14px}
 .tbl table{border-collapse:collapse;width:100%;font-size:12.5px;line-height:1.45}
 .tbl th{background:var(--lilac2);color:var(--deep);text-align:left;padding:7px 8px;font-weight:600;border:1px solid var(--line)}
@@ -55,12 +55,25 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
 .legal .links a{color:var(--deep);font-weight:600;cursor:pointer;text-decoration:none}
 .docp{font-size:13.5px;line-height:1.6;margin:8px 4px}
 .docp.hd{font-weight:700;color:var(--deep);margin-top:14px}
+
+  /* ===== Новий вигляд за брендбуком ===== */
+  header.bar{position:sticky;top:0;z-index:4;background:#2B0B6F;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:12px;border-bottom:3px solid #6A3FD1}
+  .tile{background:#fff;border-radius:12px;width:54px;height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:center;padding:5px;box-sizing:border-box}
+  .tile img{max-width:100%;max-height:100%;width:auto;height:auto;display:block}
+  .ttl .t{font-weight:700;font-size:17px;line-height:1.15}
+  .ttl .s{font-weight:300;font-size:12px;opacity:.9;line-height:1.3}
+  main{padding:14px 12px 96px;max-width:720px;margin:0 auto}
+  nav#tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:5;display:flex;justify-content:space-around;align-items:stretch;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #DCD6F0;overflow:visible;box-sizing:border-box}
+  nav#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;color:#5B5680;border:0;border-radius:12px;padding:6px 2px;font:600 11px Montserrat,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+  nav#tabs button.on{color:#2B0B6F;background:#E8DFFF}
+  nav#tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  h2{color:#2B0B6F}
 </style>
 </head>
 <body>
-<header>
-  <img class="logo" src="logo_wordmark.png" alt="Безпечне дитинство — Громадська спілка ЦСІ" onerror="this.style.display='none'">
-  <img class="oblast" src="logo-oblast.png" alt="Служба у справах дітей ДОДА" onerror="this.style.display='none'">
+<header class="bar">
+  <div class="tile"><img src="logo_emblem.png" alt="Безпечне дитинство" onerror="this.style.display='none'"></div>
+  <div class="ttl"><div class="t">Безпечне дитинство</div><div class="s">Єдина довідково-інформаційна система</div></div>
 </header>
 <nav id="tabs"></nav>
 <main id="view"><p class="status">Завантаження…</p></main>
@@ -83,7 +96,12 @@ const ADMIN = {
   phoneShow: "+380 99 145 04 01"
 };
 
-const TABS = [["emg","Екстрено"],["sub","Суб'єкти"],["alg","Алгоритми"],["forms","Форми"],["met","Методичні рекомендації"],["npa","Нормативні акти"],["about","Про систему"]];
+const ICON_SHIELD = '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>';
+const ICON_PEOPLE = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>';
+const ICON_DOC = '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>';
+const ICON_FOLDER = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const ICON_DOTS = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+const TABS = [["emg","Екстрено",ICON_SHIELD],["sub","Суб’єкти",ICON_PEOPLE],["alg","Алгоритми",ICON_DOC],["forms","Форми",ICON_FOLDER],["more","Ще",ICON_DOTS]];
 
 const EMG = [
   {n:"112", d:"Єдиний номер екстрених служб", tel:"112", first:true},
@@ -292,10 +310,19 @@ async function loadData() {
 
 // ===== ІНТЕРФЕЙС =====
 function renderTabs() {
-  document.getElementById("tabs").replaceChildren(...TABS.map(([id, label]) =>
-    h("button", { class: state.tab === id ? "on" : "", onclick: () => {
-      state.tab = id; state.npaTopic = null; state.region = null; state.hromada = null; state.chapter = null; state.district = null; state.cat = null; state.oblast = false; render();
-    }}, label)));
+  const active = (state.tab === "met" || state.tab === "npa" || state.tab === "about") ? "more" : state.tab;
+  document.getElementById("tabs").replaceChildren(...TABS.map(([id, label, icon]) =>
+    h("button", { class: active === id ? "on" : "", onclick: () => {
+      state.tab = id; state.npaTopic = null; state.region = null; state.hromada = null; state.chapter = null;
+      state.district = null; state.cat = null; state.oblast = false; state.docId = null; render();
+    }}, rich("span", {}, icon), label)));
+}
+
+function moreView() {
+  document.getElementById("view").replaceChildren(
+    h("h2", {}, "Ще"),
+    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
+      .map(([id, label]) => h("div", { class: "card", onclick: () => { state.tab = id; render(); } }, h("b", {}, label))));
 }
 
 function emgView() {
@@ -374,7 +401,7 @@ function contactCard(c) {
     h("b", {}, c.name),
     meta ? h("small", {}, meta) : "",
     c.phone ? h("a", { class: "call", href: "tel:" + c.phone.replace(/[^+\d]/g, "") }, "📞 " + c.phone) : "",
-    c.email ? h("a", { class: "call", href: "mailto:" + c.email, style: "background:#6E3FB3" }, "✉ " + c.email) : "");
+    c.email ? h("a", { class: "call", href: "mailto:" + c.email, style: "background:#6A3FD1" }, "✉ " + c.email) : "");
 }
 
 function subCrumb() {
@@ -502,6 +529,7 @@ function docView() {
 function render() {
   renderTabs();
   if (state.docId) return docView();
+  if (state.tab === "more") return moreView();
   if (state.tab === "forms") return window.formsView();
   if (state.tab === "emg") return emgView();
   if (state.tab === "alg") return algView();
