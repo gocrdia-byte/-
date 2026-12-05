@@ -354,7 +354,7 @@ function renderTabs() {
 function moreView() {
   document.getElementById("view").replaceChildren(
     h("h2", {}, "Корисні матеріали"), h("p", { class: "note" }, "Методичні рекомендації, нормативні акти та правові документи системи."),
-    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["test", "Навчання і сертифікація"], ["team", "Міждисциплінарна команда і комісія"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
+    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
       .map(([id, label]) => h("div", { class: "card", onclick: () => { state.tab = id; render(); } }, h("b", {}, label))));
 }
 
@@ -784,6 +784,14 @@ const COURSES = [
         { q: "Яка система використовується для обліку дітей у складних життєвих обставинах?", o: ["ЄІАС «Діти»", "Паперовий журнал", "Електронна пошта"], a: 0, e: "Єдина інформаційно-аналітична система «Діти» (ЄІАС «Діти»)." } ] } ] }
 ];
 const PASS_SHARE = 0.7;
+// Адреса сервера видачі (Apps Script, розгортання «Веб-застосунок»). Порожньо — видача вимкнена.
+const ISSUE_URL = "";
+// Адреса сторінки перевірки на GitHub Pages (QR веде сюди)
+const VERIFY_PAGE_URL = "https://gocrdia-byte.github.io/dirchild/verify.html";
+const CONSENT_TEXT = "Для формування сертифіката потрібно буде ввести прізвище, ім’я, по батькові, посаду і місце роботи. " +
+  "Прізвище, ім’я, по батькові, назва курсу, дата видачі та обсяг годин будуть доступні для публічної перевірки за номером сертифіката і прізвищем. " +
+  "Місце роботи нікому не показується. Дані зберігаються протягом строку, визначеного політикою конфіденційності. " +
+  "Громадська спілка може анулювати сертифікат. Продовжуючи, ви погоджуєтеся на обробку цих даних.";
 const CERT_HOURS_PER_ECTS = 30;
 
 function allLearnQuestions() {
@@ -817,11 +825,15 @@ function testView() {
   const L = state.learn || (state.learn = { view: "list" });
   const back = () => { state.learn = { view: "list" }; render(); };
   if (L.view === "list") {
-    v.replaceChildren(h("h2", {}, "Навчання і сертифікація"),
+    const consentCard = state.learnConsent ? "" : h("div", { class: "stage" },
+      h("b", {}, "Згода на обробку даних"),
+      h("small", {}, CONSENT_TEXT),
+      h("label", { class: "chk" }, (() => { const cb = h("input", { type: "checkbox" }); cb.onchange = () => { state.learnConsent = cb.checked; render(); }; return cb; })(), " Погоджуюсь"));
+    v.replaceChildren(h("h2", {}, "Навчання і сертифікація"), consentCard,
       h("p", { class: "note" }, "Оберіть курс, пройдіть модулі з тестами, потім фінальне тестування."),
-      ...COURSES.map(c => h("div", { class: "card", onclick: () => { state.learn = { view: "course", cid: c.id }; render(); } },
+      ...COURSES.map(c => h("div", { class: "card", style: state.learnConsent ? "" : "opacity:.5", onclick: () => { if (!state.learnConsent) return; state.learn = { view: "course", cid: c.id }; render(); } },
         h("b", {}, c.title), h("small", {}, c.modules.length + " модулі · " + c.hours + " год"))),
-      h("button", { class: "btn", onclick: () => { state.learn = { view: "final", qs: pickRandomQ(allLearnQuestions(), 10), i: 0, score: 0, miss: [] }; render(); } }, "Фінальне тестування"));
+      h("button", { class: "btn", disabled: state.learnConsent ? null : "disabled", onclick: () => { if (!state.learnConsent) return; state.learn = { view: "final", qs: pickRandomQ(allLearnQuestions(), 10), i: 0, score: 0, miss: [] }; render(); } }, "Фінальне тестування"));
     return;
   }
   if (L.view === "course") {
@@ -865,17 +877,28 @@ function testView() {
     const kids = [h("h2", {}, "Результат: " + L.score + " з " + total),
       h("p", { class: "note" }, "Щоб отримати сертифікат, потрібно набрати не менше 70%.")];
     if (pass) {
-      const nameInp = h("input", { type: "text", class: "fin", placeholder: "Прізвище, ім’я, по батькові" });
+      const f = { surname: h("input", { type: "text", class: "fin", placeholder: "Прізвище *" }),
+        name: h("input", { type: "text", class: "fin", placeholder: "Ім’я *" }),
+        patronymic: h("input", { type: "text", class: "fin", placeholder: "По батькові (за наявності)" }),
+        position: h("input", { type: "text", class: "fin", placeholder: "Посада *" }),
+        workplace: h("input", { type: "text", class: "fin", placeholder: "Місце роботи *" }) };
+      const issueBtn = h("button", { class: "btn", onclick: async () => {
+        const data = { surname: f.surname.value.trim(), name: f.name.value.trim(), patronymic: f.patronymic.value.trim(), position: f.position.value.trim(), workplace: f.workplace.value.trim() };
+        if (!data.surname || !data.name || !data.position || !data.workplace) { alert("Заповніть прізвище, ім’я, посаду і місце роботи."); return; }
+        issueBtn.disabled = true;
+        try {
+          const info = await issueCert(data);
+          const base64 = await certPdf(info);
+          await fsShare(base64, "Сертифікат_" + info.number + ".pdf", "Сертифікат про навчання");
+        } catch (e) {
+          alert("Сертифікат не створено: " + (e.message || e) + ". Спробуйте пізніше.");
+        } finally { issueBtn.disabled = false; }
+      }}, "Отримати сертифікат");
       kids.push(h("div", { class: "tip" }, h("b", {}, "Вітаємо. Ви успішно пройшли тестування.")),
-        h("div", { class: "fld" }, h("label", { class: "fl-label" }, "ПІБ для сертифіката *"), nameInp),
-        h("button", { class: "btn", onclick: async () => {
-          const name = nameInp.value.trim();
-          if (!name) { alert("Вкажіть ПІБ для сертифіката."); return; }
-          try {
-            const base64 = await certPdf(name);
-            await fsShare(base64, "Сертифікат_" + Date.now() + ".pdf", "Сертифікат про навчання");
-          } catch (e) { alert("Не вдалося створити сертифікат: " + (e.message || e)); }
-        }}, "Сформувати сертифікат"));
+        h("div", { class: "fld" }, h("label", { class: "fl-label" }, "Дані для сертифіката"),
+          f.surname, f.name, f.patronymic, f.position, f.workplace),
+        h("small", {}, "Номер сертифіката призначає сервер. Без його відповіді сертифікат не створюється."),
+        issueBtn);
     } else {
       const rec = [];
       L.miss.forEach(x => { const key = x.cid + "|" + x.mid; if (!rec.find(r => r.key === key)) rec.push({ key, cid: x.cid, mid: x.mid, ct: x.ctitle, mt: x.mtitle }); });
@@ -889,6 +912,17 @@ function testView() {
 }
 
 // Сертифікат за шаблоном Спілки: автоматично заповнюються всі поля, користувач вписує лише ПІБ
+async function issueCert(data) {
+  if (!ISSUE_URL) throw new Error("сервер видачі ще не налаштований");
+  const hours = COURSES.reduce((sum, c) => sum + c.hours, 0);
+  const ects = Math.round((hours / 30) * 100) / 100;
+  const courses = COURSES.map(c => c.title).join("; ");
+  const r = await fetch(ISSUE_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({ action: "issue", consent: true, courses: courses, hours: hours, ects: String(ects).replace(".", ","), ts: new Date().toISOString() }, data)) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "сервер відхилив запит");
+  return Object.assign({}, data, { number: j.number, date: j.date, courses: courses, hours: hours, ects: String(ects).replace(".", ",") });
+}
 async function imgDataUrl(path) {
   const r = await fetch(path);
   if (!r.ok) throw new Error("не знайдено " + path);
@@ -903,7 +937,7 @@ async function imgDataUrl(path) {
 function imgSize(dataUrl) {
   return new Promise((resolve) => { const im = new Image(); im.onload = () => resolve({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => resolve({ w: 1, h: 1 }); im.src = dataUrl; });
 }
-async function certPdf(name) {
+async function certPdf(info) {
   await fsLoadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => !!(window.jspdf && window.jspdf.jsPDF));
   const [regular, bold] = await Promise.all([fsFontB64("fonts/LiberationSerif-Regular.ttf"), fsFontB64("fonts/LiberationSerif-Bold.ttf")]);
   const { jsPDF } = window.jspdf;
@@ -911,13 +945,11 @@ async function certPdf(name) {
   doc.addFileToVFS("LSR.ttf", regular); doc.addFont("LSR.ttf", "Serif", "normal");
   doc.addFileToVFS("LSB.ttf", bold); doc.addFont("LSB.ttf", "Serif", "bold");
   const W = 297, H = 210;
-  const hours = COURSES.reduce((sum, c) => sum + c.hours, 0);
-  const ects = Math.round((hours / 30) * 100) / 100;
-  const ectsS = String(ects).replace(".", ",");
-  const d = new Date();
-  const p = n => String(n).padStart(2, "0");
-  const dateStr = p(d.getDate()) + "." + p(d.getMonth() + 1) + "." + d.getFullYear();
-  const num = "CSI-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + String(Math.floor(1000 + Math.random() * 9000));
+  const hours = info.hours;
+  const ectsS = info.ects;
+  const name = [info.surname, info.name, info.patronymic].filter(Boolean).join(" ");
+  const dateStr = info.date;
+  const num = info.number;
   const T = (t, x, y, o = {}) => {
     doc.setFont("Serif", o.style || "normal"); doc.setFontSize(o.size || 12);
     const lines = o.w ? doc.splitTextToSize(String(t), o.w) : [String(t)];
@@ -981,14 +1013,14 @@ async function certPdf(name) {
   doc.line(190, 192, 268, 192);
   T("Софія ЗУБАКІНА", 190, 197, { size: 9 });
   const seal = 24; doc.addImage(sealUrl, "PNG", 236, 164, seal, seal * (sealDim.h / sealDim.w));
-  T("Додаток на звороті є невід’ємною частиною сертифіката", C, 204, { size: 7, align: "center" });
+  T("Додаток на звороті є невід’ємною частиною сертифіката. Перевірка: " + VERIFY_PAGE_URL, C, 204, { size: 7, align: "center" });
 
   // Сторінка 2: додаток
   doc.addPage();
   doc.setDrawColor(43, 11, 111); doc.setLineWidth(0.5); doc.rect(8, 8, W - 16, H - 16);
   T("ДОДАТОК ДО СЕРТИФІКАТА № " + num + " від " + dateStr, 14, 18, { size: 11, style: "bold" });
   T("Учасник: " + name, 14, 26, { size: 10 });
-  T("Посада, місце роботи: ______________________________________________", 14, 33, { size: 10 });
+  T("Посада, місце роботи: " + info.position + ", " + info.workplace, 14, 33, { size: 10 });
   T("ВІДОМОСТІ ПРО ПРОГРАМУ", 14, 42, { size: 10, style: "bold" });
   T("Тип за змістом: спеціальна     Тип за тривалістю: короткострокова     Вид: курс", 14, 49, { size: 9 });
   T("Напрям: захист дітей від насильства     Місце надання послуги: дистанційно", 14, 55, { size: 9 });
@@ -1016,6 +1048,13 @@ async function certPdf(name) {
   T("Обсяг підвищення кваліфікації обліковується в годинах та/або кредитах ЄКТС (1 кредит ЄКТС = 30 годин); обсяг у кредитах ураховує самостійну роботу.", 14, y + 6, { size: 8, w: 265 });
   T("Реквізити сформовано з урахуванням постанов Кабінету Міністрів України від 06.02.2019 № 106, від 21.08.2019 № 800 (зі змінами) та від 30.09.2026 № 1217.", 14, y + 14, { size: 8, w: 265 });
   T("Визнання та зарахування результатів навчання здійснюється в порядку, визначеному законодавством для відповідної категорії учасників.", 14, y + 22, { size: 8, w: 265 });
+  // QR-код на другій сторінці
+  await fsLoadScript("https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js", () => typeof qrcode !== "undefined");
+  const qr = qrcode(0, "M");
+  qr.addData(VERIFY_PAGE_URL + "?number=" + encodeURIComponent(num));
+  qr.make();
+  doc.addImage(qr.createDataURL(4, 0), "PNG", 258, 168, 24, 24);
+  T("Перевірка за QR-кодом", 270, 196, { size: 7, align: "center" });
   return doc.output("datauristring").split(",")[1];
 }
 

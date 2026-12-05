@@ -674,7 +674,7 @@ async function fsLog() {
   if (!LOG_URL) return;
   try {
     await fetch(LOG_URL, { method: "POST", mode: "no-cors",
-      body: JSON.stringify({ ts: new Date().toISOString(), scenario: FS.scenario, consent: CONSENT.length, version: "1.0" }) });
+      body: JSON.stringify({ ts: new Date().toISOString(), event: "згода", scenario: FS.scenario, consent: CONSENT.length, hromada: FS.hromadaId, version: "1.1" }) });
   } catch (e) { /* журнал не повинен блокувати роботу */ }
 }
 
