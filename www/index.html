@@ -888,36 +888,134 @@ function testView() {
   }
 }
 
-// Сертифікат: номер, дата, обсяг у годинах і кредитах ЄКТС (1 кредит = 30 годин)
+// Сертифікат за шаблоном Спілки: автоматично заповнюються всі поля, користувач вписує лише ПІБ
+async function imgDataUrl(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error("не знайдено " + path);
+  const blob = await r.blob();
+  return await new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(fr.result);
+    fr.onerror = () => reject(new Error("не вдалося прочитати " + path));
+    fr.readAsDataURL(blob);
+  });
+}
+function imgSize(dataUrl) {
+  return new Promise((resolve) => { const im = new Image(); im.onload = () => resolve({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => resolve({ w: 1, h: 1 }); im.src = dataUrl; });
+}
 async function certPdf(name) {
   await fsLoadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => !!(window.jspdf && window.jspdf.jsPDF));
   const [regular, bold] = await Promise.all([fsFontB64("fonts/LiberationSerif-Regular.ttf"), fsFontB64("fonts/LiberationSerif-Bold.ttf")]);
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
   doc.addFileToVFS("LSR.ttf", regular); doc.addFont("LSR.ttf", "Serif", "normal");
   doc.addFileToVFS("LSB.ttf", bold); doc.addFont("LSB.ttf", "Serif", "bold");
+  const W = 297, H = 210;
   const hours = COURSES.reduce((sum, c) => sum + c.hours, 0);
-  const ects = Math.round((hours / CERT_HOURS_PER_ECTS) * 100) / 100;
+  const ects = Math.round((hours / 30) * 100) / 100;
+  const ectsS = String(ects).replace(".", ",");
   const d = new Date();
   const p = n => String(n).padStart(2, "0");
   const dateStr = p(d.getDate()) + "." + p(d.getMonth() + 1) + "." + d.getFullYear();
   const num = "CSI-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + String(Math.floor(1000 + Math.random() * 9000));
-  const text = (t, y, size, style, align) => { doc.setFont("Serif", style || "normal"); doc.setFontSize(size); doc.text(t, 105, y, { align: "center", maxWidth: 170 }); };
-  doc.setDrawColor(43, 11, 111); doc.setLineWidth(1.2); doc.rect(12, 12, 186, 273);
-  text("ГРОМАДСЬКА СПІЛКА «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ»", 40, 12, "bold");
-  text("СЕРТИФІКАТ", 70, 26, "bold");
-  text("підтверджує, що", 92, 13);
-  text(name, 108, 18, "bold");
-  text("успішно пройшов(ла) навчання з модулів системи «Безпечне дитинство»:", 124, 12);
-  COURSES.forEach((c, i) => text(c.title, 136 + i * 8, 12, "normal"));
-  text("Обсяг: " + hours + " год (" + String(ects).replace(".", ",") + " кредита ЄКТС)", 166, 12, "bold");
-  text("Номер сертифіката: " + num, 184, 11);
-  text("Дата: " + dateStr, 192, 11);
-  doc.setFont("Serif", "normal"); doc.setFontSize(11);
-  doc.text("Голова Правління ____________________", 22, 235);
-  doc.text("(підпис, печатка)", 22, 241);
-  doc.text("Керівник навчання ____________________", 22, 256);
-  doc.text("(підпис)", 22, 262);
+  const T = (t, x, y, o = {}) => {
+    doc.setFont("Serif", o.style || "normal"); doc.setFontSize(o.size || 12);
+    const lines = o.w ? doc.splitTextToSize(String(t), o.w) : [String(t)];
+    lines.forEach((ln, i) => doc.text(ln, x, y + i * (o.size || 12) * 0.42, { align: o.align || "left" }));
+  };
+  const C = W / 2;
+  const logoUrl = await imgDataUrl("cert/logo_emblem.png");
+  const logoDim = await imgSize(logoUrl);
+  const sigUrl = await imgDataUrl("cert/sig_sofia.png");
+  const sigDim = await imgSize(sigUrl);
+  const sealUrl = await imgDataUrl("cert/seal_csi_round.png");
+  const sealDim = await imgSize(sealUrl);
+  const hsUrl = await imgDataUrl("cert/sig_eduard.png");
+  const hsDim = await imgSize(hsUrl);
+  const herbUrl = await imgDataUrl("cert/seal_herb.png");
+  const herbDim = await imgSize(herbUrl);
+
+  // Сторінка 1: сертифікат
+  doc.setDrawColor(43, 11, 111); doc.setLineWidth(0.5); doc.rect(8, 8, W - 16, H - 16);
+  const lw = 26; doc.addImage(logoUrl, "PNG", 16, 14, lw, lw * (logoDim.h / logoDim.w));
+  T("ГРОМАДСЬКА СПІЛКА", 46, 20, { size: 10 });
+  T("«ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ»", 46, 27, { size: 11, style: "bold" });
+  doc.setDrawColor(106, 63, 209); doc.setLineWidth(0.3); doc.roundedRect(200, 14, 84, 24, 3, 3);
+  T("РЕЄСТРАЦІЙНИЙ ІНДЕКС № " + num, 204, 22, { size: 8, style: "bold" });
+  T("ДАТА ВИДАЧІ " + dateStr, 204, 31, { size: 8, style: "bold" });
+  doc.setTextColor(43, 11, 111); T("СЕРТИФІКАТ", C, 62, { size: 34, style: "bold", align: "center" }); doc.setTextColor(0, 0, 0);
+  T("про проходження навчання (підвищення кваліфікації)", C, 72, { size: 13, align: "center" });
+  T("засвідчує, що", C, 83, { size: 12, align: "center" });
+  T(name, C, 98, { size: 20, style: "bold", align: "center" });
+  doc.setDrawColor(90, 90, 90); doc.setLineWidth(0.2); doc.line(60, 102, 237, 102);
+  T("прізвище, власне ім’я, по батькові", C, 106, { size: 8, align: "center" });
+  T("пройшов(-ла) навчання за програмою", C, 115, { size: 12, align: "center" });
+  T("Безпечне дитинство: розпізнавання насильства, алгоритм реагування, комісія і облік (" + COURSES.length + " курси, " + COURSES.reduce((n, c) => n + c.modules.length, 0) + " модулів)", C, 124, { size: 12, style: "bold", align: "center", w: 220 });
+  // Чотири поля: обсяг, ЄКТС, період, форма
+  const boxes = [
+    ["ОБСЯГ, ГОДИН", String(hours)],
+    ["КРЕДИТІВ ЄКТС", ectsS],
+    ["ПЕРІОД НАВЧАННЯ", "з " + dateStr + " по " + dateStr],
+    ["ФОРМА НАВЧАННЯ", "дистанційна"]
+  ];
+  boxes.forEach((bx, i) => {
+    const x = 22 + i * 67;
+    doc.setDrawColor(200, 190, 230); doc.setFillColor(245, 240, 252); doc.roundedRect(x, 131, 62, 20, 2, 2, "FD");
+    T(bx[0], x + 31, 137, { size: 7, style: "bold", align: "center" });
+    T(bx[1], x + 31, 146, { size: 10, align: "center" });
+  });
+  T("1 кредит ЄКТС = 30 годин", C, 156, { size: 7, align: "center" });
+  T("СУБ’ЄКТ ПІДВИЩЕННЯ КВАЛІФІКАЦІЇ (ПРОВАЙДЕР)", C, 162, { size: 7, style: "bold", align: "center" });
+  T("Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ»", C, 168, { size: 11, style: "bold", align: "center" });
+  T("код ЄДРПОУ 46080244", C, 173, { size: 8, align: "center" });
+  // Підписи: Голова (підпис порожній), Генеральний секретар (підпис і печатка)
+  T("Голова Спілки", 26, 183, { size: 10, style: "bold" });
+  const hsh = 14, hsw = hsh * (hsDim.w / hsDim.h);
+  doc.addImage(hsUrl, "PNG", 28, 176, hsw, hsh);
+  doc.line(26, 192, 104, 192);
+  T("Едуард Вікторович ЗУБЧЕНКО", 26, 197, { size: 9 });
+  const herbSize = 26; doc.addImage(herbUrl, "PNG", 82, 164, herbSize, herbSize * (herbDim.h / herbDim.w));
+  T("Генеральний секретар Спілки", 190, 183, { size: 10, style: "bold" });
+  const sh = 14, sw = sh * (sigDim.w / sigDim.h);
+  doc.addImage(sigUrl, "PNG", 192, 172, sw, sh);
+  doc.line(190, 192, 268, 192);
+  T("Софія ЗУБАКІНА", 190, 197, { size: 9 });
+  const seal = 24; doc.addImage(sealUrl, "PNG", 236, 164, seal, seal * (sealDim.h / sealDim.w));
+  T("Додаток на звороті є невід’ємною частиною сертифіката", C, 204, { size: 7, align: "center" });
+
+  // Сторінка 2: додаток
+  doc.addPage();
+  doc.setDrawColor(43, 11, 111); doc.setLineWidth(0.5); doc.rect(8, 8, W - 16, H - 16);
+  T("ДОДАТОК ДО СЕРТИФІКАТА № " + num + " від " + dateStr, 14, 18, { size: 11, style: "bold" });
+  T("Учасник: " + name, 14, 26, { size: 10 });
+  T("Посада, місце роботи: ______________________________________________", 14, 33, { size: 10 });
+  T("ВІДОМОСТІ ПРО ПРОГРАМУ", 14, 42, { size: 10, style: "bold" });
+  T("Тип за змістом: спеціальна     Тип за тривалістю: короткострокова     Вид: курс", 14, 49, { size: 9 });
+  T("Напрям: захист дітей від насильства     Місце надання послуги: дистанційно", 14, 55, { size: 9 });
+  T("Затверджена Спілкою (дата, №): ______________     Погоджена (орган): ______________     Акт погодження (дата, №): ______________", 14, 61, { size: 9 });
+  T("ОПИС ДОСЯГНУТИХ РЕЗУЛЬТАТІВ НАВЧАННЯ", 14, 71, { size: 10, style: "bold" });
+  T("Учасник розпізнає види і форми насильства та ознаки за наказом МОН № 961; знає строки реагування за Порядком № 1513; розуміє ролі учасників алгоритму; знає склад і функції комісії з розгляду випадків.", 14, 78, { size: 9, w: 265 });
+  T("НАБУТІ / ВДОСКОНАЛЕНІ КОМПЕТЕНТНОСТІ", 14, 92, { size: 10, style: "bold" });
+  T("Застосування алгоритму реагування на випадки насильства; облік випадків; взаємодія суб’єктів.", 14, 99, { size: 9, w: 265 });
+  T("ЗМІСТ ПРОГРАМИ ТА РОЗРАХУНОК ОБСЯГУ", 14, 110, { size: 10, style: "bold" });
+  // Таблиця модулів
+  const rows = [];
+  let n = 0;
+  COURSES.forEach(c => c.modules.forEach(m => { n++; const hm = c.hours / c.modules.length; rows.push([String(n), c.title + ": " + m.title, "—", "—", String(hm), String(Math.round((hm / 30) * 100) / 100).replace(".", ",")]); }));
+  const cols = [12, 130, 30, 30, 30, 30];
+  let y = 116;
+  const head = ["№", "Тема / модуль", "Контактні, год", "Самостійні, год", "Усього, год", "ЄКТС"];
+  const drawRow = (r, bold) => {
+    let x = 14;
+    r.forEach((cell, i) => { doc.setFont("Serif", bold ? "bold" : "normal"); doc.setFontSize(8); doc.rect(x, y - 4, cols[i], 6); doc.text(String(cell), x + 1.5, y); x += cols[i]; });
+    y += 6;
+  };
+  drawRow(head, true);
+  rows.forEach(r => drawRow(r, false));
+  drawRow(["", "РАЗОМ", "—", "—", String(hours), ectsS], true);
+  T("Обсяг підвищення кваліфікації обліковується в годинах та/або кредитах ЄКТС (1 кредит ЄКТС = 30 годин); обсяг у кредитах ураховує самостійну роботу.", 14, y + 6, { size: 8, w: 265 });
+  T("Реквізити сформовано з урахуванням постанов Кабінету Міністрів України від 06.02.2019 № 106, від 21.08.2019 № 800 (зі змінами) та від 30.09.2026 № 1217.", 14, y + 14, { size: 8, w: 265 });
+  T("Визнання та зарахування результатів навчання здійснюється в порядку, визначеному законодавством для відповідної категорії учасників.", 14, y + 22, { size: 8, w: 265 });
   return doc.output("datauristring").split(",")[1];
 }
 
