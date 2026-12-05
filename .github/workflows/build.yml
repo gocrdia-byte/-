@@ -168,12 +168,15 @@ jobs:
           cp "$RUNNER_TEMP/ipa/"*.ipa "$GITHUB_WORKSPACE/release/app.ipa"
 
       - name: Завантажити IPA в App Store Connect
-        if: ${{ secrets.APP_STORE_KEY_ID != '' }}
         env:
           APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
           APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
           APP_STORE_KEY_P8_BASE64: ${{ secrets.APP_STORE_KEY_P8_BASE64 }}
         run: |
+          if [ -z "$APP_STORE_KEY_ID" ]; then
+            echo "Ключ App Store Connect не додано, завантаження пропущено"
+            exit 0
+          fi
           mkdir -p "$HOME/private_keys"
           echo "$APP_STORE_KEY_P8_BASE64" | base64 -d > "$HOME/private_keys/AuthKey_${APP_STORE_KEY_ID}.p8"
           xcrun altool --upload-app -f release/app.ipa -t ios --apiKey "$APP_STORE_KEY_ID" --apiIssuer "$APP_STORE_ISSUER_ID"
