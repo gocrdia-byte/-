@@ -98,6 +98,9 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
 
   .tile{background:#2B0B6F !important;box-shadow:none}
   .tile img{filter:none}
+
+  header.bar{background:linear-gradient(90deg,#4C1D95 0%,#1D4ED8 55%,#0891B2 100%) !important;border-bottom:3px solid #06B6D4 !important}
+  .ttl .s{color:#E0F2FE}
 </style>
 </head>
 <body>
@@ -351,7 +354,7 @@ function renderTabs() {
 function moreView() {
   document.getElementById("view").replaceChildren(
     h("h2", {}, "Корисні матеріали"), h("p", { class: "note" }, "Методичні рекомендації, нормативні акти та правові документи системи."),
-    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["test", "Самоперевірка"], ["team", "Міждисциплінарна команда і комісія"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
+    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["test", "Навчання і сертифікація"], ["team", "Міждисциплінарна команда і комісія"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
       .map(([id, label]) => h("div", { class: "card", onclick: () => { state.tab = id; render(); } }, h("b", {}, label))));
 }
 
@@ -744,40 +747,178 @@ function timerView() {
   window.__timerInt = setInterval(() => { if (state.tab !== "timer") { clearInterval(window.__timerInt); return; } draw(); }, 1000);
 }
 
-// ================= Самоперевірка =================
-const SELF_TEST = [
-  { q: "Скільки часу має бути до письмового повідомлення батьків (крім кривдників), поліції та служби у справах дітей після виявлення ознак?", o: ["3 години", "1 доба", "3 робочі дні"], a: 0, e: "Порядок № 1513, п. 5: не пізніше трьох годин з моменту виявлення ознак." },
-  { q: "Хто має звернутися до поліції, якщо працівник виявив ознаки насильства?", o: ["Лише керівник", "Працівник невідкладно, незалежно від рішення керівника", "Лише служба у справах дітей"], a: 1, e: "Порядок № 1513, п. 4: працівник невідкладно звертається до поліції." },
-  { q: "Чи потрібні докази, щоб повідомити про насильство?", o: ["Так, обов’язково", "Ні, достатньо ознак і підозри", "Лише з письмової згоди батьків"], a: 1, e: "Механізм побудований на підозрі; докази збирають поліція і служби." },
-  { q: "Хто встановлює факт булінгу?", o: ["Комісія закладу", "Суд, що набрав законної сили", "Керівник закладу"], a: 1, e: "Наказ МОН № 961: факт булінгу встановлює лише суд. Комісія працює з ознаками." },
-  { q: "За який період рахують систематичність булінгу?", o: ["1 місяць", "12 місяців (двічі і більше)", "3 роки"], a: 1, e: "Наказ МОН № 961, розд. I, п. 9: двічі чи більше протягом 12 місяців." },
-  { q: "Хто очолює комісію з розгляду випадків?", o: ["Будь-який працівник", "Керівник, крім випадку, коли повідомлення стосується його самого", "Секретар комісії"], a: 1, e: "Порядок № 1513, п. 7: керівник, щодо якого надійшло повідомлення, не може бути головою." },
-  { q: "Яка мінімальна кількість членів комісії?", o: ["3", "5", "7"], a: 1, e: "Порядок № 1513, п. 6: не менше п’яти осіб." },
-  { q: "Скільки часу має мати керівник, щоб розглянути повідомлення?", o: ["Протягом однієї доби з дня надходження", "Протягом тижня", "До кінця місяця"], a: 0, e: "Порядок № 1513, п. 5." }
+// ================= Навчання і сертифікація =================
+const COURSES = [
+  { id: "c1", title: "Розпізнавання насильства", hours: 6, modules: [
+    { id: "m1", title: "Види і форми насильства",
+      text: "За наказом МОН № 961 (розд. I, п. 8) розрізняють економічну, психологічну, сексуальну та фізичну форми насильства. Порогу тяжкості немає: щипання й кусання названо поряд з ударами.",
+      q: [
+        { q: "Яка форма насильства пов’язана з позбавленням їжі, одягу чи документів?", o: ["Фізична", "Економічна", "Психологічна"], a: 1, e: "Економічна форма: позбавлення їжі, одягу, коштів, документів (наказ № 961, п. 8)." },
+        { q: "Чи є поріг тяжкості ушкодження, щоб вважати діяння насильством?", o: ["Так, лише тяжкі ушкодження", "Ні, порогу тяжкості немає", "Так, від трьох синців"], a: 1, e: "У переліку форм порогу тяжкості немає (наказ № 961, п. 8)." } ] },
+    { id: "m2", title: "Ознаки і прояви",
+      text: "Прояви — зміни в стані чи поведінці дитини, які можуть свідчити про насильство (п. 7). Ознаки — діяння, схоже на умисне насильство всупереч волі особи (п. 8). Для алгоритму дій достатньо ознак.",
+      q: [
+        { q: "Що таке «прояви» насильства за наказом № 961?", o: ["Зміни в стані чи поведінці дитини, які можуть свідчити про насильство", "Доведений факт насильства", "Письмова скарга батьків"], a: 0, e: "Прояви — зміни в стані чи поведінці (п. 7). Їх повідомляють керівникові й аналізують ризики." },
+        { q: "Що є підставою для алгоритму дій?", o: ["Ознаки насильства, а не доказ", "Лише рішення суду", "Письмова заява дитини"], a: 0, e: "Обов’язок діяти виникає з ознаками (Порядок № 1513, п. 4)." } ] } ] },
+  { id: "c2", title: "Алгоритм реагування", hours: 6, modules: [
+    { id: "m3", title: "Строки",
+      text: "Письмове повідомлення батькам (крім кривдників), поліції та службі — не пізніше трьох годин після виявлення ознак. Керівник розглядає повідомлення протягом доби. Комісію скликають не пізніше трьох робочих днів. Опрацювання — до десяти робочих днів (Порядок № 1513, п. 5, 21).",
+      q: [
+        { q: "Скільки часу є для письмового повідомлення батьків, поліції і служби після виявлення ознак?", o: ["3 години", "1 доба", "3 робочі дні"], a: 0, e: "Порядок № 1513, п. 5: не пізніше трьох годин." },
+        { q: "У який строк керівник скликає комісію?", o: ["Не пізніше трьох робочих днів", "Протягом місяця", "Після завершення розслідування"], a: 0, e: "Порядок № 1513, п. 5." } ] },
+    { id: "m4", title: "Ролі учасників",
+      text: "Працівник невідкладно звертається до поліції й повідомляє керівника. Керівник повідомляє батьків, поліцію і службу. Служба у справах дітей разом з поліцією та закладом охорони здоров’я оцінює рівень безпеки дитини.",
+      q: [
+        { q: "Хто має невідкладно звернутися до поліції, якщо працівник виявив ознаки?", o: ["Тільки керівник", "Працівник", "Служба у справах дітей"], a: 1, e: "Порядок № 1513, п. 4." },
+        { q: "Хто оцінює рівень безпеки дитини разом з поліцією?", o: ["Заклад самостійно", "Служба у справах дітей", "Батьки"], a: 1, e: "Порядок № 1513, п. 25." } ] } ] },
+  { id: "c3", title: "Комісія і облік", hours: 6, modules: [
+    { id: "m5", title: "Склад і голова комісії",
+      text: "Комісія з розгляду випадків складається не менше ніж з п’яти осіб. Голова — керівник суб’єкта, крім випадку, коли повідомлення стосується його самого (Порядок № 1513, п. 6, 7).",
+      q: [
+        { q: "Яка мінімальна кількість членів комісії?", o: ["3", "5", "7"], a: 1, e: "Порядок № 1513, п. 6." },
+        { q: "Хто не може очолювати комісію, якщо повідомлення стосується його?", o: ["Заступник", "Керівник, щодо якого надійшло повідомлення", "Секретар"], a: 1, e: "Порядок № 1513, п. 7." } ] },
+    { id: "m6", title: "Факт булінгу й облік",
+      text: "Факт булінгу встановлює лише суд, що набрав законної сили (наказ № 961). Дані про дітей у складних життєвих обставинах вносяться до Єдиної інформаційно-аналітичної системи «Діти» (ЄІАС «Діти»).",
+      q: [
+        { q: "Хто встановлює факт булінгу?", o: ["Комісія", "Суд, що набрав законної сили", "Керівник"], a: 1, e: "Наказ МОН № 961: факт булінгу встановлює лише суд." },
+        { q: "Яка система використовується для обліку дітей у складних життєвих обставинах?", o: ["ЄІАС «Діти»", "Паперовий журнал", "Електронна пошта"], a: 0, e: "Єдина інформаційно-аналітична система «Діти» (ЄІАС «Діти»)." } ] } ] }
 ];
+const PASS_SHARE = 0.7;
+const CERT_HOURS_PER_ECTS = 30;
+
+function allLearnQuestions() {
+  const out = [];
+  COURSES.forEach(c => c.modules.forEach(m => m.q.forEach(x => out.push(Object.assign({ cid: c.id, ctitle: c.title, mid: m.id, mtitle: m.title }, x)))));
+  return out;
+}
+function pickRandomQ(arr, n) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, n);
+}
+// Питання з миттєвим зворотним зв’язком: колір одразу, пояснення під питанням
+function qWidget(x, onAnswer) {
+  const card = h("div", { class: "card" }, h("b", {}, x.q));
+  let done = false;
+  const btns = x.o.map((t, j) => h("button", { class: "btn ghost", style: "margin:6px 0", onclick: () => {
+    if (done) return;
+    done = true;
+    const ok = j === x.a;
+    btns.forEach((b, k) => { b.disabled = true; if (k === x.a) { b.style.background = "#16A34A"; b.style.color = "#fff"; } });
+    if (!ok) { btns[j].style.background = "#DC2626"; btns[j].style.color = "#fff"; }
+    card.append(h("div", { class: ok ? "tip" : "warn" }, h("b", {}, ok ? "Правильно. " : "Неправильно. "), x.e));
+    card.append(h("button", { class: "btn", onclick: () => onAnswer(ok) }, "Далі"));
+  }}, t));
+  card.append(...btns);
+  return card;
+}
 function testView() {
   const v = document.getElementById("view");
-  const score = { ok: 0 };
-  const answered = {};
-  const box = h("div", {});
-  const showResult = () => {
-    const total = SELF_TEST.length;
-    const n = Object.keys(answered).filter(k => answered[k]).length;
-    box.replaceChildren(h("div", { class: "stage" }, h("b", {}, "Результат: " + score.ok + " з " + total)),
-      h("p", { class: "note" }, "Кожна відповідь з поясненням і посиланням на акт. Перегляньте розділ, де пояснення не збіглося з вашою відповіддю."));
-  };
-  SELF_TEST.forEach((t, i) => {
-    const opts = t.o.map((txt, j) => h("button", { class: "btn ghost", onclick: () => {
-      if (answered[i] !== undefined) return;
-      answered[i] = j;
-      if (j === t.a) score.ok++;
-      const exp = h("div", { class: j === t.a ? "tip" : "warn" }, h("b", {}, j === t.a ? "Правильно. " : "Неправильно. "), t.e);
-      box.append(exp);
-      if (Object.keys(answered).length === SELF_TEST.length) showResult();
-    }}, txt));
-    box.append(h("div", { class: "card" }, h("b", {}, (i + 1) + ". " + t.q), ...opts));
-  });
-  v.replaceChildren(h("h2", {}, "Самоперевірка"), h("p", { class: "note" }, "Оберіть відповідь. Після відповіді з’явиться пояснення."), box);
+  const L = state.learn || (state.learn = { view: "list" });
+  const back = () => { state.learn = { view: "list" }; render(); };
+  if (L.view === "list") {
+    v.replaceChildren(h("h2", {}, "Навчання і сертифікація"),
+      h("p", { class: "note" }, "Оберіть курс, пройдіть модулі з тестами, потім фінальне тестування."),
+      ...COURSES.map(c => h("div", { class: "card", onclick: () => { state.learn = { view: "course", cid: c.id }; render(); } },
+        h("b", {}, c.title), h("small", {}, c.modules.length + " модулі · " + c.hours + " год"))),
+      h("button", { class: "btn", onclick: () => { state.learn = { view: "final", qs: pickRandomQ(allLearnQuestions(), 10), i: 0, score: 0, miss: [] }; render(); } }, "Фінальне тестування"));
+    return;
+  }
+  if (L.view === "course") {
+    const c = COURSES.find(x => x.id === L.cid);
+    v.replaceChildren(h("p", { class: "crumb" }, h("a", { onclick: back }, "← Навчання"), " / " + c.title),
+      h("h2", {}, c.title),
+      ...c.modules.map(m => h("div", { class: "card", onclick: () => { state.learn = { view: "module", cid: c.id, mid: m.id }; render(); } }, h("b", {}, m.title), h("small", {}, m.q.length + " питання"))));
+    return;
+  }
+  if (L.view === "module") {
+    const c = COURSES.find(x => x.id === L.cid);
+    const m = c.modules.find(x => x.id === L.mid);
+    let idx = 0;
+    const step = () => {
+      if (idx >= m.q.length) {
+        v.replaceChildren(h("h2", {}, "Модуль пройдено"), h("p", { class: "para" }, m.title),
+          h("button", { class: "btn", onclick: () => { state.learn = { view: "course", cid: c.id }; render(); } }, "До курсу"));
+        return;
+      }
+      v.replaceChildren(h("p", { class: "crumb" }, h("a", { onclick: () => { state.learn = { view: "course", cid: c.id }; render(); } }, "← " + c.title), " / " + m.title),
+        h("h2", {}, m.title), h("p", { class: "para" }, m.text),
+        h("p", { class: "note" }, "Питання " + (idx + 1) + " з " + m.q.length),
+        qWidget(m.q[idx], () => { idx++; step(); }));
+    };
+    step();
+    return;
+  }
+  if (L.view === "final") {
+    const step = () => {
+      if (L.i >= L.qs.length) { L.view = "result"; render(); return; }
+      v.replaceChildren(h("h2", {}, "Фінальне тестування"),
+        h("p", { class: "note" }, "Питання " + (L.i + 1) + " з " + L.qs.length + ". Питання з усіх модулів."),
+        qWidget(L.qs[L.i], ok => { if (ok) L.score++; else L.miss.push(L.qs[L.i]); L.i++; step(); }));
+    };
+    step();
+    return;
+  }
+  if (L.view === "result") {
+    const total = L.qs.length;
+    const pass = L.score / total >= PASS_SHARE;
+    const kids = [h("h2", {}, "Результат: " + L.score + " з " + total),
+      h("p", { class: "note" }, "Щоб отримати сертифікат, потрібно набрати не менше 70%.")];
+    if (pass) {
+      const nameInp = h("input", { type: "text", class: "fin", placeholder: "Прізвище, ім’я, по батькові" });
+      kids.push(h("div", { class: "tip" }, h("b", {}, "Вітаємо. Ви успішно пройшли тестування.")),
+        h("div", { class: "fld" }, h("label", { class: "fl-label" }, "ПІБ для сертифіката *"), nameInp),
+        h("button", { class: "btn", onclick: async () => {
+          const name = nameInp.value.trim();
+          if (!name) { alert("Вкажіть ПІБ для сертифіката."); return; }
+          try {
+            const base64 = await certPdf(name);
+            await fsShare(base64, "Сертифікат_" + Date.now() + ".pdf", "Сертифікат про навчання");
+          } catch (e) { alert("Не вдалося створити сертифікат: " + (e.message || e)); }
+        }}, "Сформувати сертифікат"));
+    } else {
+      const rec = [];
+      L.miss.forEach(x => { const key = x.cid + "|" + x.mid; if (!rec.find(r => r.key === key)) rec.push({ key, cid: x.cid, mid: x.mid, ct: x.ctitle, mt: x.mtitle }); });
+      kids.push(h("div", { class: "warn" }, h("b", {}, "Рекомендовано пройти ще раз:")),
+        ...rec.map(r => h("div", { class: "card", onclick: () => { state.learn = { view: "module", cid: r.cid, mid: r.mid }; render(); } }, h("b", {}, r.mt), h("small", {}, r.ct))));
+    }
+    kids.push(h("button", { class: "btn ghost", onclick: () => { state.learn = { view: "final", qs: pickRandomQ(allLearnQuestions(), 10), i: 0, score: 0, miss: [] }; render(); } }, "Пройти тестування ще раз"),
+      h("button", { class: "btn ghost", onclick: back }, "До навчання"));
+    v.replaceChildren(...kids);
+  }
+}
+
+// Сертифікат: номер, дата, обсяг у годинах і кредитах ЄКТС (1 кредит = 30 годин)
+async function certPdf(name) {
+  await fsLoadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", () => !!(window.jspdf && window.jspdf.jsPDF));
+  const [regular, bold] = await Promise.all([fsFontB64("fonts/LiberationSerif-Regular.ttf"), fsFontB64("fonts/LiberationSerif-Bold.ttf")]);
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  doc.addFileToVFS("LSR.ttf", regular); doc.addFont("LSR.ttf", "Serif", "normal");
+  doc.addFileToVFS("LSB.ttf", bold); doc.addFont("LSB.ttf", "Serif", "bold");
+  const hours = COURSES.reduce((sum, c) => sum + c.hours, 0);
+  const ects = Math.round((hours / CERT_HOURS_PER_ECTS) * 100) / 100;
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  const dateStr = p(d.getDate()) + "." + p(d.getMonth() + 1) + "." + d.getFullYear();
+  const num = "CSI-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + String(Math.floor(1000 + Math.random() * 9000));
+  const text = (t, y, size, style, align) => { doc.setFont("Serif", style || "normal"); doc.setFontSize(size); doc.text(t, 105, y, { align: "center", maxWidth: 170 }); };
+  doc.setDrawColor(43, 11, 111); doc.setLineWidth(1.2); doc.rect(12, 12, 186, 273);
+  text("ГРОМАДСЬКА СПІЛКА «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ»", 40, 12, "bold");
+  text("СЕРТИФІКАТ", 70, 26, "bold");
+  text("підтверджує, що", 92, 13);
+  text(name, 108, 18, "bold");
+  text("успішно пройшов(ла) навчання з модулів системи «Безпечне дитинство»:", 124, 12);
+  COURSES.forEach((c, i) => text(c.title, 136 + i * 8, 12, "normal"));
+  text("Обсяг: " + hours + " год (" + String(ects).replace(".", ",") + " кредита ЄКТС)", 166, 12, "bold");
+  text("Номер сертифіката: " + num, 184, 11);
+  text("Дата: " + dateStr, 192, 11);
+  doc.setFont("Serif", "normal"); doc.setFontSize(11);
+  doc.text("Голова Правління ____________________", 22, 235);
+  doc.text("(підпис, печатка)", 22, 241);
+  doc.text("Керівник навчання ____________________", 22, 256);
+  doc.text("(підпис)", 22, 262);
+  return doc.output("datauristring").split(",")[1];
 }
 
 // ================= Шаблон міждисциплінарної команди =================
