@@ -111,7 +111,7 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
 </header>
 <nav id="tabs"></nav>
 <main id="view"><p class="status">Завантаження…</p></main>
-<footer class="legal"><div>© 2026 Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ». Усі права захищено. ЄДРПОУ 46080244.</div><div class="links"><a onclick="openDoc('ofe')">Оферта</a> · <a onclick="openDoc('pri')">Політика конфіденційності</a></div></footer>
+<footer class="legal"><div>© 2026 Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ». Усі права захищено. ЄДРПОУ 46080244.</div><div class="links"><a href="https://drive.google.com/file/d/12eV6dwPymRiy5SShVldr_tpna1x2obUR/view?usp=sharing" target="_blank" rel="noopener">Політика конфіденційності</a></div></footer>
 
 <script>
 // ===== НАЛАШТУВАННЯ =====
@@ -622,9 +622,8 @@ function aboutView() {
       h("small", {}, "Видається від імені громадської спілки «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ» (ЄДРПОУ 46080244)."),
       h("small", {}, "Система має інформаційно-довідковий і роз’яснювальний характер. Не є державним реєстром, службою екстреної допомоги чи органом влади, не розглядає повідомлень і не замінює тексти нормативних актів.")),
     h("div", { class: "card" }, h("b", {}, "Правові документи"),
-      h("small", {}, "Публічна оферта та політика конфіденційності."),
-      h("a", { class: "call", onclick: () => openDoc("ofe") }, "Публічна оферта"),
-      h("a", { class: "call", onclick: () => openDoc("pri") }, "Політика конфіденційності")),
+      h("small", {}, "Політика конфіденційності застосунку."),
+      h("a", { class: "call", href: "https://drive.google.com/file/d/12eV6dwPymRiy5SShVldr_tpna1x2obUR/view?usp=sharing", target: "_blank", rel: "noopener" }, "Політика конфіденційності")),
     h("div", { class: "card" }, h("b", {}, "Технічний адміністратор"), h("small", {}, ADMIN.name),
       h("a", { class: "call", href: "mailto:" + ADMIN.email }, "✉ " + ADMIN.email),
       h("a", { class: "call", href: "tel:" + ADMIN.phone }, "📞 " + ADMIN.phoneShow)),
