@@ -101,11 +101,27 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
 
   header.bar{background:linear-gradient(90deg,#4C1D95 0%,#1D4ED8 55%,#0891B2 100%) !important;border-bottom:3px solid #06B6D4 !important}
   .ttl .s{color:#E0F2FE}
+
+  /* ===== НОВОРІЧНА ТЕМА (тимчасова) ===== */
+  body.ny::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opacity:.55;
+    background-image:radial-gradient(#ffffff 2px,transparent 2.5px),radial-gradient(#ffffff 1.5px,transparent 2px);
+    background-size:110px 110px,70px 70px;animation:snowfall 14s linear infinite}
+  @keyframes snowfall{from{background-position:0 0,0 0}to{background-position:110px 700px,70px 500px}}
+  body.ny header.bar{position:sticky}
+  body.ny header.bar::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;
+    background:repeating-linear-gradient(90deg,#D7263D 0 14px,#FFFFFF 14px 28px,#1F7A3A 28px 42px,#FFFFFF 42px 56px)}
+  body.ny .tile{position:relative;overflow:visible}
+  body.ny .hat{position:absolute;width:40px;height:27px;top:-19px;left:50%;transform:translateX(-50%) rotate(-12deg);z-index:2}
+  body.ny .card{border-left:5px solid #D7263D}
+  body.ny .card:nth-of-type(even){border-left-color:#1F7A3A}
+  body.ny h2{color:#1F7A3A}
+  body.ny .legal::after{content:"З Новим роком і Різдвом! Бережіть дітей.";display:block;margin-top:8px;color:#D7263D;font-weight:600}
 </style>
 </head>
 <body>
+<script>document.body.classList.add("ny");</script>
 <header class="bar">
-  <div class="tile"><img src="logo_emblem_white.png" alt="Безпечне дитинство" onerror="this.style.display='none'"></div>
+  <div class="tile"><img src="logo_emblem_white.png" alt="Безпечне дитинство" onerror="this.style.display='none'"><svg class="hat" viewBox="0 0 60 40" aria-hidden="true"><path d="M6 34 Q18 4 52 10 Q40 20 44 34 Z" fill="#D7263D"/><rect x="2" y="30" width="56" height="8" rx="4" fill="#FFFFFF"/><circle cx="52" cy="10" r="5" fill="#FFFFFF"/></svg></div>
   <div class="sep"></div>
   <div class="ttl"><div class="t">Безпечне<br>дитинство</div><div class="s">Єдина довідково-інформаційна система</div></div>
 </header>
