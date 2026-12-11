@@ -264,13 +264,13 @@ function fsStage2Spec() {
 
 // Превʼю: той самий документ, що й у PDF
 function fsDocEl(spec, id) {
-  const wrap = h("div", { class: "doc", id: id });
+  const wrap = h("div", { class: "doc", id: id, style: "box-sizing:border-box;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word;padding:14px" });
   for (const it of spec) {
     if (it.k === "c") wrap.append(h("div", { style: "text-align:center;font-weight:" + (it.b ? "700" : "400") + ";font-size:" + ((it.s || 12) - 1) + "px" }, it.t));
     else if (it.k === "b") wrap.append(h("div", { style: "font-weight:700;margin-top:8px" }, it.t));
-    else if (it.k === "p") wrap.append(h("div", { style: "margin-left:" + (it.ind == null ? 10 : it.ind) + "px;margin-top:4px" }, it.t));
-    else if (it.k === "lr") wrap.append(h("div", { style: "display:flex;justify-content:space-between" }, h("span", {}, it.l), h("span", {}, it.r)));
-    else if (it.k === "at") wrap.append(h("div", { style: "margin-left:53%;margin-top:6px" }, ...it.lines.map(l => h("div", {}, l))));
+    else if (it.k === "p") wrap.append(h("div", { style: "text-indent:" + (it.ind == null ? 20 : it.ind * 2) + "px;margin-top:4px;line-height:1.35" }, it.t));
+    else if (it.k === "lr") wrap.append(h("div", { style: "display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px" }, h("span", {}, it.l), h("span", {}, it.r)));
+    else if (it.k === "at") wrap.append(h("div", { style: "margin-left:45%;margin-top:6px;width:55%;box-sizing:border-box" }, ...it.lines.map(l => h("div", {}, l))));
     else if (it.k === "sigc") wrap.append(h("div", { style: "margin-top:14px" }, h("div", { style: "display:flex;justify-content:space-between" }, h("span", {}, it.date), h("span", {}, "Підпис: ______________________")), h("div", { style: "text-align:right" }, it.name)));
     else if (it.k === "g") wrap.append(h("div", { style: "height:" + (it.n * 6) + "px" }));
     else if (it.k === "sig") wrap.append(h("div", { style: "display:flex;justify-content:space-between;margin-top:14px" }, h("span", {}, it.pos), h("span", {}, "Особистий підпис"), h("span", {}, it.name)));
