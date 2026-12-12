@@ -363,14 +363,17 @@ function renderTabs() {
   document.getElementById("tabs").replaceChildren(...TABS.map(([id, label, icon]) =>
     h("button", { class: active === id ? "on" : "", onclick: () => {
       state.tab = id; state.npaTopic = null; state.region = null; state.hromada = null; state.chapter = null;
-      state.district = null; state.cat = null; state.oblast = false; state.docId = null; render();
+      state.district = null; state.cat = null; state.oblast = false; state.docId = null;
+      state.algRole = null; state.route = null; state.newsOpen = null;
+      if (id === "forms") { FS = freshState(); }
+      render();
     }}, rich("span", {}, icon), label)));
 }
 
 function moreView() {
   document.getElementById("view").replaceChildren(
     h("h2", {}, "Корисні матеріали"), h("p", { class: "note" }, "Методичні рекомендації, нормативні акти та правові документи системи."),
-    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
+    ...[["met", "Методичні рекомендації «Реагуємо разом»"], ["news", "Новини"], ["family", "Сімейні форми виховання"], ["npa", "Нормативні акти"], ["about", "Про систему та правові документи"]]
       .map(([id, label]) => h("div", { class: "card", onclick: () => { state.tab = id; render(); } }, h("b", {}, label))));
 }
 
@@ -610,7 +613,8 @@ function subView() {
 
   const g = r.hromady.find(x => x.id === state.hromada);
   if (state.district) {
-    renderFolder(v, g.contacts.filter(c => c.district === state.district), state.district, []);
+    const onlyDnipro = g.id === "h1";
+    renderFolder(v, g.contacts.filter(c => c.district === state.district && (onlyDnipro || groupOf(c.cat) !== "Служба у справах дітей")), state.district, []);
     return;
   }
   const districts = [...new Set(g.contacts.map(c => c.district).filter(Boolean))];
@@ -1095,10 +1099,90 @@ function teamView() {
   );
 }
 
+// ================= Новини =================
+// Адреса опублікованого аркуша «7_Новини» (CSV): Дата | Категорія | Заголовок | Текст | Посилання.
+// Поки порожня — розділ показує повідомлення, що новини ще не підключено.
+const NEWS_URL = "";
+function parseCsv_(t) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i+1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+let NEWS_CACHE = null;
+async function loadNews_() {
+  if (NEWS_CACHE) return NEWS_CACHE;
+  if (!NEWS_URL) return [];
+  const r = await fetch(NEWS_URL);
+  const rows = parseCsv_(await r.text());
+  const head = rows.shift() || [];
+  NEWS_CACHE = rows.filter(x => x.length >= 3 && x[2]).map(x => ({ date: x[0], cat: x[1], title: x[2], text: x[3] || "", link: x[4] || "", photo: x[5] || "" }));
+  return NEWS_CACHE;
+}
+async function newsView() {
+  const v = document.getElementById("view");
+  v.replaceChildren(h("h2", {}, "Новини"), h("p", { class: "status" }, "Завантаження…"));
+  let items = [];
+  try { items = await loadNews_(); } catch (e) { items = []; }
+  if (!NEWS_URL) {
+    v.replaceChildren(h("h2", {}, "Новини"), h("p", { class: "note" }, "Новини ще не підключено. Тут з’являтимуться повідомлення з відповідної сфери."));
+    return;
+  }
+  items.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  v.replaceChildren(h("h2", {}, "Новини"),
+    ...(items.length ? items.map(n => h("div", { class: "card" },
+      n.photo ? h("img", { src: n.photo, alt: "", style: "width:100%;border-radius:10px;margin-bottom:8px;display:block" }) : "",
+      h("small", {}, n.date + (n.cat ? " · " + n.cat : "")),
+      h("b", {}, n.title),
+      n.text ? h("small", {}, n.text) : "",
+      n.link ? h("a", { class: "btn ghost", href: n.link, target: "_blank", rel: "noopener" }, "Читати далі") : "")) : [h("p", { class: "status" }, "Поки немає новин.")]));
+}
+
+
+// ================= Сімейні форми виховання =================
+// Адреса опублікованого аркуша «8_Сімейні_форми» (CSV). Поки порожня — вбудований довідковий текст.
+const FAMILY_URL = "";
+let FAMILY_CACHE = null;
+async function loadFamily_() {
+  if (FAMILY_CACHE) return FAMILY_CACHE;
+  if (!FAMILY_URL) return null;
+  const rows = parseCsv_(await (await fetch(FAMILY_URL)).text());
+  rows.shift();
+  FAMILY_CACHE = rows.filter(x => x[0]).map(x => ({ name: x[0], desc: x[1] || "", note: x[2] || "" }));
+  return FAMILY_CACHE;
+}
+async function familyView() {
+  const v = document.getElementById("view");
+  let items = null;
+  try { items = await loadFamily_(); } catch (e) { items = null; }
+  const head = [h("h2", {}, "Сімейні форми виховання"),
+    h("p", { class: "note" }, "Довідкова інформація. Деталі та порядок влаштування уточнюйте в органі опіки та піклування за місцем проживання дитини.")];
+  if (items && items.length) {
+    v.replaceChildren(...head, ...items.map(x => h("div", { class: "card" }, h("b", {}, x.name), h("small", {}, x.desc), x.note ? h("small", {}, x.note) : "")));
+    return;
+  }
+  v.replaceChildren(...head,
+    h("div", { class: "card" }, h("b", {}, "Опіка"), h("small", {}, "Встановлюється над дитиною до 14 років. Опікун виховує дитину, відповідає за її права і добробут.")),
+    h("div", { class: "card" }, h("b", {}, "Піклування"), h("small", {}, "Встановлюється над дитиною віком від 14 до 18 років. Піклувальник захищає її права.")),
+    h("div", { class: "card" }, h("b", {}, "Патронатна сім’я"), h("small", {}, "Тимчасове проживання дитини в сім’ї патронатного вихователя за договором з органом опіки.")),
+    h("div", { class: "card" }, h("b", {}, "Прийомна сім’я"), h("small", {}, "Сім’я, яка за договором з органом опіки приймає дитину на виховання.")),
+    h("div", { class: "card" }, h("b", {}, "Дитячий будинок сімейного типу (ДБСТ)"), h("small", {}, "Сім’я, яка виховує кілька дітей як сім’ю. Створюється за рішенням органу опіки.")),
+    h("div", { class: "card" }, h("b", {}, "Усиновлення"), h("small", {}, "Остаточна сімейна форма влаштування дитини, яка встановлюється рішенням суду.")));
+}
+
 function render() {
   renderTabs();
   if (state.docId) return docView();
   if (state.tab === "more") return moreView();
+  if (state.tab === "news") return newsView();
+  if (state.tab === "family") return familyView();
   if (state.tab === "route") return routeView();
   if (state.tab === "timer") return timerView();
   if (state.tab === "test") return testView();
