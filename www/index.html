@@ -121,6 +121,29 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
   .partners .ptitle{font-weight:700;color:#2B0B6F;font-size:13px;margin-bottom:8px}
   .partners .prow{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;background:#FFFFFF;border-radius:12px;padding:8px}
   .partners img{height:96px;width:auto;max-width:100%;display:block}
+
+  /* ===== Адаптація для комп’ютера ===== */
+  @media (min-width: 900px) {
+    body { background: #F5F7FF; }
+    header.bar { padding: 14px max(24px, calc((100% - 1100px) / 2)); }
+    nav#tabs {
+      position: static; left: auto; right: auto; bottom: auto; top: auto;
+      justify-content: center; gap: 6px; padding: 8px 24px;
+      max-width: 1100px; margin: 0 auto; border-top: none; border-bottom: 1px solid #DCD6F0;
+    }
+    nav#tabs button { flex: 0 0 auto; flex-direction: row; gap: 8px; padding: 10px 18px; font-size: 14px; max-width: 240px; }
+    nav#tabs svg { width: 20px; height: 20px; }
+    main, #view { max-width: 1100px; margin: 0 auto; }
+    #view { padding: 16px 24px 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+    #view > * { grid-column: 1 / -1; min-width: 0; }
+    #view > .card { grid-column: auto; }
+    #view > .doc, .doc { max-width: 720px; margin-left: auto; margin-right: auto; }
+    footer.legal { padding-bottom: 28px; max-width: 1100px; }
+    .legal .links a { margin: 0 6px; }
+    .partners .prow img { height: 120px; }
+    .card { padding: 16px 18px; }
+    h2 { font-size: 24px; }
+  }
 </style>
 </head>
 <body>
@@ -1167,7 +1190,7 @@ async function familyView() {
   const v = document.getElementById("view");
   let items = null;
   try { items = await loadFamily_(); } catch (e) { items = null; }
-  const head = [h("h2", {}, "Сімейні форми виховання"),
+  const head = [h("h2", {}, "Сімейні форми виховання"), h("div", { class: "card", style: "border-left:5px solid #1F7A3A" }, h("b", {}, "Дитина шукає родину"), h("small", {}, "Сайт про сімейні форми виховання: усиновлення, опіка, прийомна сім’я, ДБСТ, кроки процесу і питання-відповіді. Наразі це прототип з демонстраційними даними, не реальні діти."), h("a", { class: "btn", href: "https://ridni.dp.ua/", target: "_blank", rel: "noopener" }, "Відкрити сайт")),
     h("p", { class: "note" }, "Довідкова інформація. Деталі та порядок влаштування уточнюйте в органі опіки та піклування за місцем проживання дитини.")];
   if (items && items.length) {
     v.replaceChildren(...head, ...items.map(x => h("div", { class: "card" }, h("b", {}, x.name), h("small", {}, x.desc), x.note ? h("small", {}, x.note) : "")));
