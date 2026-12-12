@@ -7,7 +7,7 @@ function createWindow() {
     height: 760,
     minWidth: 360,
     minHeight: 560,
-    title: "Захист прав дитини",
+    title: "Безпечне дитинство",
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false
