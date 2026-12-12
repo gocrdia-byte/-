@@ -186,3 +186,53 @@ jobs:
         with:
           name: ios-ipa
           path: release/app.ipa
+
+  web:
+    name: Веб-версія для комп’ютера (GitHub Pages)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Налаштувати GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Підготувати веб-версію з папки www
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+
+      - name: Опублікувати веб-версію
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  windows:
+    name: Windows-інсталятор (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Встановити залежності
+        run: npm install
+
+      - name: Зібрати інсталятор Windows
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: npx electron-builder --win --publish never
+
+      - name: Зберегти інсталятор для завантаження
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/*.exe
