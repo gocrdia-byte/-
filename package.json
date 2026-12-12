@@ -12,31 +12,45 @@
   "build": {
     "appId": "ua.csi.bezpechne",
     "productName": "Безпечне дитинство",
+    "copyright": "© 2026 Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ»",
     "directories": {
       "output": "dist"
     },
     "files": [
       "electron/**/*",
-      "www/**/*"
+      "www/**/*",
+      "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "publisherName": "Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ»"
     },
-    "mac": {
-      "target": "dmg"
-    },
-    "linux": {
-      "target": "AppImage"
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Безпечне дитинство",
+      "uninstallDisplayName": "Безпечне дитинство",
+      "artifactName": "BezpechneDytynstvo-Setup-${version}.${ext}"
     }
   },
   "dependencies": {
-    "@capacitor/android": "^8.0.0",
-    "@capacitor/core": "^8.0.0",
-    "@capacitor/filesystem": "^8.0.0",
-    "@capacitor/share": "^8.0.0"
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/share": "^7.0.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.0.0",
+    "@capacitor/cli": "^7.0.0",
     "electron": "^33.0.0",
     "electron-builder": "^25.0.0"
   }
