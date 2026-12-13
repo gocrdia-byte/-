@@ -116,7 +116,40 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
   body.ny .card:nth-of-type(even){border-left-color:#1F7A3A}
   body.ny h2{color:#1F7A3A}
   body.ny .legal::after{content:"З Новим роком і Різдвом! Бережіть дітей.";display:block;margin-top:8px;color:#D7263D;font-weight:600}
+
+  .partners{margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+  .partners .ptitle{font-weight:700;color:#2B0B6F;font-size:13px;margin-bottom:8px}
+  .partners .prow{display:flex;align-items:center;justify-content:center;background:#FFFFFF;border-radius:12px;padding:6px}
+  .partners img{width:150px;height:auto;max-width:70%;display:block;margin:0 auto}
+
+  /* ===== Адаптація для комп’ютера ===== */
+  @media (min-width: 900px) {
+    body { background: #F5F7FF; }
+    header.bar { padding: 14px max(24px, calc((100% - 1100px) / 2)); }
+    nav#tabs {
+      position: static; left: auto; right: auto; bottom: auto; top: auto;
+      justify-content: center; gap: 6px; padding: 8px 24px;
+      max-width: 1100px; margin: 0 auto; border-top: none; border-bottom: 1px solid #DCD6F0;
+    }
+    nav#tabs button { flex: 0 0 auto; flex-direction: row; gap: 8px; padding: 10px 18px; font-size: 14px; max-width: 240px; }
+    nav#tabs svg { width: 20px; height: 20px; }
+    main, #view { max-width: 1100px; margin: 0 auto; }
+    #view { padding: 16px 24px 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+    #view > * { grid-column: 1 / -1; min-width: 0; }
+    #view > .card { grid-column: auto; }
+    #view > .doc, .doc { max-width: 720px; margin-left: auto; margin-right: auto; }
+    footer.legal { padding-bottom: 28px; max-width: 1100px; }
+    .legal .links a { margin: 0 6px; }
+    .partners .prow img { width: 170px; height: auto; }
+    .card { padding: 16px 18px; }
+    h2 { font-size: 24px; }
+  }
+.legal .rights{margin-top:4px}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2B0B6F">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <script>document.body.classList.add("ny");</script>
@@ -127,7 +160,7 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
 </header>
 <nav id="tabs"></nav>
 <main id="view"><p class="status">Завантаження…</p></main>
-<footer class="legal"><div>© 2026 Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ». Усі права захищено. ЄДРПОУ 46080244.</div><div class="links"><a href="https://drive.google.com/file/d/12eV6dwPymRiy5SShVldr_tpna1x2obUR/view?usp=sharing" target="_blank" rel="noopener">Політика конфіденційності</a></div></footer>
+<footer class="legal"><div class="partners"><div class="ptitle">Партнери</div><div class="prow"><img src="partners/sluzhba_dnipro.png" alt="Служба у справах дітей Дніпропетровської ОДА"></div></div><div class="rights">© 2026 Громадська спілка «ЦЕНТР СУСПІЛЬНИХ ІНІЦІАТИВ». Усі права захищено.</div><div class="links"><a href="https://drive.google.com/file/d/12eV6dwPymRiy5SShVldr_tpna1x2obUR/view?usp=sharing" target="_blank" rel="noopener">Політика конфіденційності</a></div></footer>
 
 <script>
 // ===== НАЛАШТУВАННЯ =====
@@ -1162,7 +1195,7 @@ async function familyView() {
   const v = document.getElementById("view");
   let items = null;
   try { items = await loadFamily_(); } catch (e) { items = null; }
-  const head = [h("h2", {}, "Сімейні форми виховання"),
+  const head = [h("h2", {}, "Сімейні форми виховання"), h("div", { class: "card", style: "border-left:5px solid #1F7A3A" }, h("b", {}, "Дитина шукає родину"), h("small", {}, "Сайт про сімейні форми виховання: усиновлення, опіка, прийомна сім’я, ДБСТ, кроки процесу і питання-відповіді. Наразі це прототип з демонстраційними даними, не реальні діти."), h("a", { class: "btn", href: "https://ridni.dp.ua/", target: "_blank", rel: "noopener" }, "Відкрити сайт")),
     h("p", { class: "note" }, "Довідкова інформація. Деталі та порядок влаштування уточнюйте в органі опіки та піклування за місцем проживання дитини.")];
   if (items && items.length) {
     v.replaceChildren(...head, ...items.map(x => h("div", { class: "card" }, h("b", {}, x.name), h("small", {}, x.desc), x.note ? h("small", {}, x.note) : "")));
@@ -1213,5 +1246,6 @@ function render() {
 </script>
 <script src="forms.js"></script>
 <script src="docs.js"></script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));}</script>
 </body>
 </html>
