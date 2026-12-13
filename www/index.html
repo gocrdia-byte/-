@@ -120,7 +120,7 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
   .partners{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
   .partners .ptitle{font-weight:700;color:#2B0B6F;font-size:13px;margin-bottom:8px}
   .partners .prow{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;background:#FFFFFF;border-radius:12px;padding:8px}
-  .partners img{height:96px;width:auto;max-width:100%;display:block}
+  .partners img{width:190px;height:auto;max-width:80%;display:block;margin:0 auto}
 
   /* ===== Адаптація для комп’ютера ===== */
   @media (min-width: 900px) {
@@ -140,11 +140,15 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
     #view > .doc, .doc { max-width: 720px; margin-left: auto; margin-right: auto; }
     footer.legal { padding-bottom: 28px; max-width: 1100px; }
     .legal .links a { margin: 0 6px; }
-    .partners .prow img { height: 120px; }
+    .partners .prow img { width: 240px; height: auto; }
     .card { padding: 16px 18px; }
     h2 { font-size: 24px; }
   }
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2B0B6F">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <script>document.body.classList.add("ny");</script>
@@ -1241,5 +1245,6 @@ function render() {
 </script>
 <script src="forms.js"></script>
 <script src="docs.js"></script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));}</script>
 </body>
 </html>
