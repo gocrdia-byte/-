@@ -3,10 +3,15 @@ async function design(){
  const load=async()=>ok(await db.from("app_settings").select("value").eq("id","app").single()).value;
  let v=await load(), tab="emg", drag=null;
  const names={emg:"Екстрено",sub:"Суб’єкти",alg:"Алгоритми",forms:"Форми",more:"Ще"};
- const fill=()=>{v.tabs??=Object.keys(names).map(id=>({id,label:names[id],on:true}));v.blocks??=[]};fill();
- const frame=h("iframe",{src:"../www/index.html?preview=1",style:"width:390px;max-width:100%;height:760px;border:10px solid #1B1442;border-radius:36px;background:#fff"});
+ const fill=()=>{v.tabs??=Object.keys(names).map(id=>({id,label:names[id],on:true}));v.blocks??=[];
+  if(!v.seeded){v.seeded=true;v.partnersTitle="Партнери";v.blocks.push({tab:"*",pos:"footer",type:"partner",text:"",url:"",img:"partners/sluzhba_dnipro.png",align:"center",w:100})}};fill();
+ const frame=h("iframe",{src:"../www/index.html?preview=1",style:"box-sizing:border-box;position:sticky;top:12px;width:390px;max-width:100%;height:min(780px,calc(100vh - 24px));border:10px solid #1B1442;border-radius:36px;background:#fff"});
  const send=()=>frame.contentWindow?.postMessage({draft:v,tab},location.origin);
- onmessage=e=>{if(e.origin===location.origin&&e.data==="ready")send()};
+ const cards=new Map();
+ onmessage=e=>{if(e.origin!==location.origin)return;const d=e.data;if(d==="ready")return send();
+  if(d.select!=null){const c=cards.get(v.blocks[d.select]);if(c){c.scrollIntoView({block:"center",behavior:"smooth"});c.style.borderColor="#FF5B7F";setTimeout(()=>c.style.borderColor="",1500)}}
+  if(d.move){const{from,before,pos,align}=d.move,b=v.blocks[from],next=before==null?null:v.blocks[before];if(!b)return;b.pos=pos;b.align=align;
+   if(next!==b){v.blocks.splice(from,1);v.blocks.splice(next?v.blocks.indexOf(next):v.blocks.length,0,b)}change();draw()}};
  const change=()=>{dirty=true;send()};
  const input=(o,k,ph,tag="input")=>h(tag,{value:o[k]||"",placeholder:ph,oninput:e=>{o[k]=e.target.value;change()}});
  const btn=(text,f)=>h("button",{className:"ghost",textContent:text,onclick:f});
@@ -14,7 +19,8 @@ async function design(){
  const panel=h("div",{style:"flex:1;min-width:300px;display:grid;gap:8px;align-content:start"});
  const move=(arr,from,to)=>{arr.splice(to,0,...arr.splice(from,1));change();draw()};
  const sortable=(el,arr,item)=>{el.draggable=true;el.ondragstart=()=>drag=item;el.ondragover=e=>e.preventDefault();el.ondrop=e=>{e.preventDefault();if(arr.includes(drag)&&drag!==item)move(arr,arr.indexOf(drag),arr.indexOf(item))};return el};
- const types=[["heading","Заголовок"],["text","Текст"],["card","Картка"],["button","Кнопка"],["image","Зображення"]];
+ const types=[["heading","Заголовок"],["text","Текст"],["card","Картка"],["button","Кнопка"],["image","Зображення"],["partner","Партнер"]];
+ const upload=(o,k)=>h("input",{type:"file",accept:"image/png,image/jpeg",onchange:async e=>{const f=e.target.files[0];if(!f)return;const img=await createImageBitmap(f),s=Math.min(1,500/Math.max(img.width,img.height)),c=h("canvas",{width:img.width*s,height:img.height*s});c.getContext("2d").drawImage(img,0,0,c.width,c.height);o[k]=c.toDataURL("image/png");if(o[k].length>400000)o[k]=c.toDataURL("image/jpeg",.85);change()}});
  async function draw(){
   const versions=ok(await db.from("app_versions").select("*").order("id",{ascending:false}).limit(20));
   panel.replaceChildren(
@@ -23,17 +29,23 @@ async function design(){
    ...v.tabs.map(t=>sortable(h("div",{className:"bar"},"⠿",h("input",{type:"checkbox",checked:t.on,style:"width:auto;min-width:0",onchange:e=>{t.on=e.target.checked;change()}}),input(t,"label","Назва"),btn("Відкрити",()=>{tab=t.id;send();draw()})),v.tabs,t)),
    btn("Додати вкладку",()=>{const id="c_"+Date.now();v.tabs.push({id,label:"Нова",on:true});tab=id;change();draw()}),
    h("h3",{},"Елементи на вкладці «"+(v.tabs.find(t=>t.id===tab)?.label||tab)+"»"),
-   ...v.blocks.filter(b=>b.tab===tab).map(b=>sortable(h("div",{style:"background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:6px"},
+   ...v.blocks.filter(b=>b.tab===tab||b.tab==="*").map(b=>{const card=sortable(h("div",{style:"background:#fff;border:2px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:6px"},
      h("b",{},"⠿ "+types.find(x=>x[0]===b.type)[1]),
-     b.type==="image"?"":input(b,"text","Текст","textarea"),
-     b.type==="button"||b.type==="image"?input(b,"url","Посилання (https://, tel:, mailto:)"):"",
-     select(b.pos||"bottom",[["top","Над вмістом вкладки"],["bottom","Під вмістом вкладки"]],x=>{b.pos=x;change()}),
-     btn("Видалити",()=>{v.blocks.splice(v.blocks.indexOf(b),1);change();draw()})),v.blocks,b)),
-   h("div",{className:"bar"},types.map(([type,l])=>btn("+ "+l,()=>{v.blocks.push({tab,type,text:l,url:"",pos:"bottom"});change();draw()}))),
+     b.type==="image"?"":input(b,"text",b.type==="partner"?"Назва партнера":"Текст","textarea"),
+     b.type==="image"||b.type==="partner"?upload(b,"img"):"",
+     b.type==="button"||b.type==="partner"?input(b,"url","Посилання (https://, tel:, mailto:)"):"",
+     select(b.pos||"bottom",[["top","Над вмістом"],["bottom","Під вмістом"],["footer","У самому низу"]],x=>{b.pos=x;change()}),
+     select(b.align||"center",[["left","Ліворуч"],["center","По центру"],["right","Праворуч"]],x=>{b.align=x;change()}),
+     select(String(b.w||100),[["100","На всю ширину"],["50","Половина"],["33","Третина"]],x=>{b.w=+x;change()}),
+     select(b.tab==="*"?"*":"one",[["one","Тільки на цій вкладці"],["*","На всіх вкладках"]],x=>{b.tab=x==="*"?"*":tab;change();draw()}),
+     btn("Видалити",()=>{v.blocks.splice(v.blocks.indexOf(b),1);change();draw()})),v.blocks,b);cards.set(b,card);return card}),
+   h("div",{className:"bar",style:"flex-wrap:wrap"},types.map(([type,l])=>btn("+ "+l,()=>{v.blocks.push({tab:type==="partner"?"*":tab,type,text:type==="partner"?"Назва партнера":l,url:"",pos:type==="partner"?"footer":"bottom"});change();draw()}))),
+   input(v,"partnersTitle","Заголовок над партнерами"),
    h("h3",{},"Стрічка новин"),input(v,"ticker","Свій текст (порожньо: заголовки новин)"),
    select(v.tickerPos||"bottom",[["bottom","Знизу"],["top","Зверху"]],x=>{v.tickerPos=x;change()}),
    select(v.tickerOn===false?"0":"1",[["1","Показувати"],["0","Приховати"]],x=>{v.tickerOn=x==="1";change()}),
-   h("h3",{},"Шапка"),input(v,"title","Назва"),input(v,"subtitle","Підзаголовок"),
+   select(String(v.tickerSpeed||6),[["3","Повільно"],["6","Звичайна швидкість"],["10","Швидко"]],x=>{v.tickerSpeed=+x;change()}),
+   h("h3",{},"Шапка"),select(v.logoSide||"left",[["left","Логотип ліворуч"],["right","Логотип праворуч"]],x=>{v.logoSide=x;change()}),input(v,"title","Назва"),input(v,"subtitle","Підзаголовок"),
    h("label",{},"Логотип (до 300 КБ)",h("input",{type:"file",accept:"image/png,image/jpeg",onchange:e=>{const f=e.target.files[0];if(!f||f.size>300000)return alert("Файл має бути до 300 КБ");const r=new FileReader();r.onload=()=>{v.logo=r.result;change()};r.readAsDataURL(f)}})),
    h("h3",{},"Попередні версії"),
    ...versions.map(x=>h("div",{className:"bar"},new Date(x.at).toLocaleString("uk")+", "+(x.author||""),btn("Відкрити цю версію",()=>{v=structuredClone(x.value);fill();change();draw();alert("Версію відкрито в телефоні. Щоб повернути її в додаток, натисніть «Зберегти».")}))));
