@@ -566,7 +566,7 @@ function structOf() { return window.APP_STRUCT || {}; }
 function hiddenAt(key) { return !!(structOf().hidden || {})[key]; }
 function textBlock(key) {
   const t = (structOf().text || {})[key];
-  return t ? h("div", { class: "note", style: "white-space:pre-wrap;margin:8px 0" }, t) : "";
+  return t ? h("div", { class: "note", "data-own": "1", style: "white-space:pre-wrap;margin:8px 0" }, t) : "";
 }
 function subdistricts(g) {
   const listed = (structOf().subdistricts || {})[g.id] || [];
@@ -586,6 +586,8 @@ function subCrumb() {
   return h("p", { class: "crumb" }, ...items);
 }
 
+function pageKey() { return state.district ? "d:" + state.hromada + "|" + state.district : state.hromada ? "h:" + state.hromada : state.region ? "r:" + state.region : "root"; }
+function catOn(cat) { return !hiddenAt("c:" + pageKey() + "|" + cat); }
 function renderFolder(v, pool, title, districts, intro) {
   if (state.cat === "__districts") {
     v.replaceChildren(subCrumb(), h("h2", {}, "Райони міста"),
@@ -603,14 +605,14 @@ function renderFolder(v, pool, title, districts, intro) {
     return [h("h3", {}, cat), ...(list.length ? list.map(contactCard) : [h("p", { class: "status" }, "Контакти ще не внесено.")])];
   };
   v.replaceChildren(subCrumb(), h("h2", {}, title), intro || "",
-    ...MAIN_CATS.flatMap(main),
-    ...(districts.length ? [] : [h("h3", {}, "Заклади та організації")]),
-    ...(districts.length ? [] : FOLDER_CATS.map(cat => {
+    ...MAIN_CATS.filter(catOn).flatMap(main),
+    ...(districts.length || !FOLDER_CATS.some(catOn) ? [] : [h("h3", {}, "Заклади та організації")]),
+    ...(districts.length ? [] : FOLDER_CATS.filter(catOn).map(cat => {
       const n = pool.filter(c => subCat(c) === cat).length;
       return h("div", { class: "card", onclick: () => subGo({ cat: cat }) },
         h("b", {}, cat), h("small", {}, n ? "Контактів: " + n : "Контакти ще не внесено"));
     })),
-    districts.length ? h("div", { class: "card", onclick: () => subGo({ cat: "__districts" }) },
+    districts.length && catOn("__districts") ? h("div", { class: "card", onclick: () => subGo({ cat: "__districts" }) },
       h("b", {}, "Райони міста"), h("small", {}, "Районний поділ: " + districts.length)) : "");
 }
 

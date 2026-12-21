@@ -80,6 +80,44 @@
     if (String(state.tab).startsWith("c_")) queueMicrotask(() => view.replaceChildren());
   }
   renderTabs = () => { origRender(); blocks(); };
+  // Свої тексти з конструктора: cfg.texts[оригінал] = новий ("" — прибрати)
+  function texts() {
+    const w = document.createTreeWalker(view, NodeFilter.SHOW_TEXT), found = [];
+    for (let n; (n = w.nextNode());) {
+      const p = n.parentElement;
+      if (p.closest("option,textarea,svg,[data-own],.card:has(a.call)")) continue;
+      n.orig ??= n.nodeValue;
+      const key = n.orig.trim();
+      if (!/\p{L}|\d/u.test(key)) continue;
+      found.push(key);
+      const own = (cfg.texts || {})[key], next = own === undefined ? n.orig : own;
+      if (n.nodeValue !== next) n.nodeValue = next;
+      if (own === "") { p.style.display = "none"; p.dataset.off = 1; }
+      else if (p.dataset.off) { p.style.display = ""; delete p.dataset.off; }
+    }
+    return [...new Set(found)];
+  }
+  // Повідомляє конструктору, який екран відкрито на телефоні
+  function report() {
+    const found = texts();
+    if (!preview) return;
+    const { tab, region, hromada, district, cat } = state;
+    const at = { tab, texts: found };
+    if (tab === "sub" && DATA && !state.oblast && !cat) {
+      at.key = pageKey();
+      const g = DATA.regions.flatMap(r => r.hromady).find(x => x.id === hromada);
+      if (g) {
+        const pool = g.contacts.filter(c => district ? c.district === district : !c.district);
+        const all = [...new Set([...((structOf().subdistricts || {})[g.id] || []), ...g.contacts.map(c => c.district).filter(Boolean)])];
+        at.hid = g.id;
+        at.subs = district ? [] : all;
+        at.cats = [...MAIN_CATS, ...(!district && subdistricts(g).length ? ["__districts"] : FOLDER_CATS)];
+        at.empty = at.cats.filter(c => c !== "__districts" && !pool.some(x => subCat(x) === c));
+      }
+    }
+    parent.postMessage({ at }, location.origin);
+  }
+  new MutationObserver(() => queueMicrotask(report)).observe(view, { childList: true, subtree: true });
   async function apply(v) {
     cfg = v;
     window.APP_STRUCT = v.structure || {};
@@ -101,6 +139,7 @@
     document.body.style.paddingBottom = show && !up ? "44px" : "";
     renderTabs();
     if (state.tab === "sub" && typeof render === "function") render();
+    report();
   }
   async function refresh() {
     if (preview) return;
