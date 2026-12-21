@@ -22,7 +22,7 @@
   const bar = document.body.appendChild(document.createElement("marquee"));
   const view = document.getElementById("view");
   const top = document.createElement("div"), bottom = document.createElement("div");
-  const foot = document.createElement("div");
+  const foot = document.createElement("div"); foot.className = "zone-foot";
   view.before(top); view.after(bottom); q("footer.legal").append(foot);
   const base = TABS.slice(), origRender = renderTabs, q = s => document.querySelector(s);
   const defaults = [q(".ttl .t").innerHTML, q(".ttl .s").textContent, q(".tile img")?.src];
