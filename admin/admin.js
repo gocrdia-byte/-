@@ -30,15 +30,6 @@ async function users(){const list=ok(await db.from("profiles").select("*").order
    h("button",{textContent:"Зберегти",onclick:async()=>{if(u.id==me.id&&st.value!="approved")return alert("Не можна заблокувати себе");ok(await db.from("profiles").update({position:pos.value,status:st.value}).eq("id",u.id));alert("Збережено")}})," ",
    h("button",{className:"ghost",textContent:"Новий пароль",onclick:()=>{const p=prompt("Новий тимчасовий пароль (від 8 символів)");if(p)call({action:"password",id:u.id,password:p})}})," ",
    h("button",{className:"ghost",textContent:"Видалити",onclick:()=>confirm("Видалити користувача "+u.email+"?")&&call({action:"delete",id:u.id})})))}))))}
-async function design(){const v=ok(await db.from("app_settings").select("value").eq("id","app").single()).value;
- const names={emg:"Екстрено",sub:"Суб’єкти",alg:"Алгоритми",forms:"Форми",more:"Ще"};v.tabs??=Object.keys(names).map(id=>({id,label:names[id],on:true}));
- const list=h("div");const draw=()=>list.replaceChildren(...v.tabs.map((t,i)=>h("div",{className:"bar"},h("input",{type:"checkbox",checked:t.on,style:"width:auto;min-width:0",onchange:e=>t.on=e.target.checked}),h("input",{value:t.label,oninput:e=>t.label=e.target.value}),
-  h("button",{className:"ghost",textContent:"↑",disabled:!i,onclick:()=>{v.tabs.splice(i-1,0,...v.tabs.splice(i,1));draw()}}))));draw();
- const field=(k,label)=>h("label",{},label,h("input",{value:v[k]||"",oninput:e=>v[k]=e.target.value}));
- const logo=h("input",{type:"file",accept:"image/png,image/jpeg",onchange:e=>{const f=e.target.files[0];if(f.size>300000)return alert("Логотип має бути до 300 КБ");const r=new FileReader();r.onload=()=>v.logo=r.result;r.readAsDataURL(f)}});
- main.replaceChildren(h("div",{className:"box"},h("h3",{},"Вкладки: порядок, назви, видимість"),list,field("title","Назва в шапці"),field("subtitle","Підзаголовок"),h("label",{},"Логотип",logo),field("ticker","Стрічка новин знизу (порожньо: заголовки новин)"),
-  h("label",{},h("input",{type:"checkbox",checked:v.tickerOn!==false,style:"width:auto;min-width:0",onchange:e=>v.tickerOn=e.target.checked})," Показувати стрічку"),
-  h("button",{textContent:"Зберегти",onclick:async()=>{ok(await db.from("app_settings").update({value:v}).eq("id","app"));alert("Збережено")}})))}
 async function journal(){const d=ok(await db.from("audit_log").select("*").order("id",{ascending:false}).limit(300));
  const A={INSERT:"Додав",UPDATE:"Змінив",DELETE:"Видалив",PASSWORD:"Змінив пароль"};
  main.replaceChildren(h("p",{},"Останні 300 дій"),h("div",{className:"wrap"},h("table",{},d.map(x=>h("tr",{},h("td",{},new Date(x.at).toLocaleString("uk")),h("td",{},x.user_email||"система"),h("td",{},A[x.action]||x.action),h("td",{},T[x.entity]?.[0]||x.entity),
@@ -49,6 +40,6 @@ function login(){const n=h("input",{placeholder:"ПІБ (для реєстрац
 async function start(){const{data:{session}}=await db.auth.getSession();$("#out").hidden=!session;nav.replaceChildren();if(!session)return login();
  me=ok(await db.from("profiles").select("*").eq("id",session.user.id).single());
  if(me.status!="approved")return main.replaceChildren(h("p",{},me.status=="blocked"?"Доступ заблоковано.":"Ваша заявка очікує схвалення адміністратора."));
- const pages=[...Object.keys(T).map(k=>[T[k][0],()=>table(k)]),["Вигляд додатку",design],...(me.role=="admin"?[["Користувачі",users],["Журнал дій",journal]]:[])];
+ const pages=[...Object.keys(T).map(k=>[T[k][0],()=>table(k)]),["Конструктор",design],...(me.role=="admin"?[["Користувачі",users],["Журнал дій",journal]]:[])];
  nav.append(...pages.map(([l,f])=>h("button",{className:"ghost",textContent:l,onclick:e=>{if(dirty&&!confirm("Є незбережені зміни. Перейти?"))return;dirty=false;for(const b of nav.children)b.className="ghost";e.target.className="on";f()}})));nav.firstChild.click()}
 $("#out").onclick=async()=>{await db.auth.signOut();start()};onbeforeunload=e=>{if(dirty)e.preventDefault()};start();
