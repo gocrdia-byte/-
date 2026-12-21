@@ -1,0 +1,17 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Безпечне дитинство — керування</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#2B0B6F;--violet:#6A3FD1;--red:#FF5B7F;--bg:#F5F7FF;--line:#DCD6F0;--text:#1B1442}
+body{margin:0;font:14px Montserrat,sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--deep);color:#fff;padding:12px 20px;display:flex;gap:12px;align-items:center;border-bottom:4px solid var(--red)}
+header img{height:40px}header b{flex:1;font-size:18px}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:12px 20px}main{padding:0 20px 40px}
+button{font:600 13px Montserrat;background:var(--violet);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+button.ghost{background:#fff;color:var(--deep);border:1px solid var(--line)}nav button.on{background:var(--deep);color:#fff}
+input,select{font:inherit;padding:7px;border:1px solid var(--line);border-radius:6px;box-sizing:border-box;width:100%;min-width:90px}
+.wrap{overflow-x:auto;background:#fff}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:5px;text-align:left}
+tr.dirty td{background:#FFF0F3}.box{max-width:420px;margin:30px auto;display:grid;gap:10px;padding:0 16px}.bar{display:flex;gap:8px;margin:0 0 10px}
+</style>
+<header><img src="logo.png" alt=""><b>Безпечне дитинство</b><button id="out" hidden>Вийти</button></header><nav></nav><main></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="config.js"></script><script src="admin.js"></script></html>
