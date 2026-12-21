@@ -10,7 +10,7 @@
       const [n, r, hr, c] = await Promise.all(["npa", "regions", "hromady", "contacts"].map(all));
       const data = buildData(ru(n, { "Сфера": "topic", "Назва": "title", "Номер": "number", "Посилання": "url" }), ru(r, { ID: "id", "Назва": "name" }),
         ru(hr, { ID: "id", "Район_ID": "region_id", "Назва": "name" }),
-        ru(c, { "Громада_ID": "hromada_id", "Установа": "name", "Категорія": "cat", "Телефон": "phone", Email: "email", "Примітка": "note", "Район": "district", "Рівень": "level" }));
+        ru(c, { "Громада_ID": "hromada_id", "Установа": "name", "Категорія": "cat", "Телефон": "phone", Email: "email", "Примітка": "note", "Район": "district", "Рівень": "level", "Адреса": "address" }));
       localStorage.setItem(CACHE_KEY, JSON.stringify(data));
       return { data, offline: false };
     } catch (e) { return oldData(); }
@@ -82,6 +82,7 @@
   renderTabs = () => { origRender(); blocks(); };
   async function apply(v) {
     cfg = v;
+    window.APP_STRUCT = v.structure || {};
     if (q(".partners")) q(".partners").style.display = v.seeded ? "none" : "";
     q(".tile").parentElement.style.flexDirection = v.logoSide === "right" ? "row-reverse" : "";
     bar.setAttribute("scrollamount", v.tickerSpeed || 6);
@@ -99,6 +100,7 @@
     if (up) document.body.prepend(bar); else document.body.append(bar);
     document.body.style.paddingBottom = show && !up ? "44px" : "";
     renderTabs();
+    if (state.tab === "sub" && typeof render === "function") render();
   }
   async function refresh() {
     if (preview) return;
