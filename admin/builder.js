@@ -8,7 +8,30 @@ async function design(){
  const frame=h("iframe",{src:"../www/index.html?preview=1",style:"box-sizing:border-box;position:sticky;top:12px;width:390px;max-width:100%;height:min(780px,calc(100vh - 24px));border:10px solid #1B1442;border-radius:36px;background:#fff"});
  const send=()=>frame.contentWindow?.postMessage({draft:v,tab},location.origin);
  const cards=new Map();
+ const ctx=h("div",{style:"display:grid;gap:6px;background:#fff;border:2px solid var(--violet);border-radius:8px;padding:10px;max-height:70vh;overflow:auto"},"Відкрийте потрібний екран на телефоні праворуч.");
+ let seen="";
+ const context=at=>{
+  if(at.tab!==tab){tab=at.tab;draw()}
+  const sig=JSON.stringify(at);if(sig===seen)return;seen=sig;
+  const st=v.structure??={};st.hidden??={};st.subdistricts??={};v.texts??={};
+  const again=()=>{seen="";change()};
+  const check=(key,label)=>h("label",{style:"display:flex;gap:6px;align-items:center"},h("input",{type:"checkbox",checked:!st.hidden[key],style:"width:auto;min-width:0",onchange:e=>{if(e.target.checked)delete st.hidden[key];else st.hidden[key]=true;change()}}),label);
+  const rows=[h("b",{},"Налаштування відкритого екрана")];
+  if(at.cats){
+   rows.push(h("b",{},"Розділи на цій сторінці (зніміть галочку, щоб прибрати)"),
+    ...at.cats.map(c=>check("c:"+at.key+"|"+c,c==="__districts"?"Райони міста":c)));
+   if(at.empty.length)rows.push(btn("✕ Прибрати всі порожні розділи",()=>{at.empty.forEach(c=>st.hidden["c:"+at.key+"|"+c]=true);again()}));
+   if(at.subs.length)rows.push(h("b",{},"Підрайони"),...at.subs.map(n=>{const k="d:"+at.hid+"|"+n,off=st.hidden[k];
+    return h("div",{className:"bar"},h("span",{style:"flex:1"},off?n+" (прибрано)":n),btn(off?"Повернути":"✕ Прибрати",()=>{if(off)delete st.hidden[k];else st.hidden[k]=true;again()}))}));
+  }
+  rows.push(h("b",{},"Тексти цього екрана (порожнє поле прибирає текст)"),
+   ...at.texts.map(k=>h("div",{className:"bar"},
+    h("textarea",{rows:Math.min(6,Math.ceil(k.length/50)||1),value:v.texts[k]??k,style:"flex:1;min-width:0",oninput:e=>{if(e.target.value===k)delete v.texts[k];else v.texts[k]=e.target.value;change()}}),
+    btn("↺",()=>{delete v.texts[k];again()}))));
+  ctx.replaceChildren(...rows);
+ };
  onmessage=e=>{if(e.origin!==location.origin)return;const d=e.data;if(d==="ready")return send();
+  if(d.at)return context(d.at);
   if(d.select!=null){const c=cards.get(v.blocks[d.select]);if(c){c.scrollIntoView({block:"center",behavior:"smooth"});c.style.borderColor="#FF5B7F";setTimeout(()=>c.style.borderColor="",1500)}}
   if(d.move){const{from,before,pos,align}=d.move,b=v.blocks[from],next=before==null?null:v.blocks[before];if(!b)return;b.pos=pos;b.align=align;
    if(next!==b){v.blocks.splice(from,1);v.blocks.splice(next?v.blocks.indexOf(next):v.blocks.length,0,b)}change();draw()}};
@@ -54,7 +77,8 @@ async function design(){
  async function draw(){
   const versions=ok(await db.from("app_versions").select("*").order("id",{ascending:false}).limit(20));
   panel.replaceChildren(
-   h("div",{className:"bar"},h("button",{textContent:"Зберегти",onclick:publish}),btn("Скасувати зміни",async()=>{v=await load();fill();dirty=false;send();draw()})),
+   h("div",{className:"bar"},h("button",{textContent:"Зберегти",onclick:publish}),btn("Скасувати зміни",async()=>{v=await load();fill();dirty=false;seen="";send();draw()})),
+   ctx,
    h("h3",{},"Вкладки (перетягуйте мишкою)"),
    ...v.tabs.map(t=>sortable(h("div",{className:"bar"},"⠿",h("input",{type:"checkbox",checked:t.on,style:"width:auto;min-width:0",onchange:e=>{t.on=e.target.checked;change()}}),input(t,"label","Назва"),btn("Відкрити",()=>{tab=t.id;send();draw()})),v.tabs,t)),
    btn("Додати вкладку",()=>{const id="c_"+Date.now();v.tabs.push({id,label:"Нова",on:true});tab=id;change();draw()}),
