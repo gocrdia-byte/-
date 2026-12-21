@@ -3,7 +3,6 @@ function h(tag,props={},...kids){const e=document.createElement(tag);Object.assi
 if(!CFG.url){main.textContent="Заповніть url і key у файлі config.js.";throw 0}
 const db=supabase.createClient(CFG.url,CFG.key); let me, dirty=false;
 const ok=r=>{if(r.error){alert("Помилка: "+r.error.message);throw r.error}return r.data};
-const S="https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?single=true&output=csv&gid=";
 // поле: [колонка Supabase, підпис = заголовок у Google Таблиці]
 const T={
  contacts:["Контакти",528835000,[["hromada_id","Громада_ID"],["name","Установа"],["cat","Категорія"],["phone","Телефон"],["email","Email"],["note","Примітка"],["district","Район"],["level","Рівень"]]],
@@ -14,11 +13,6 @@ const T={
  family_forms:["Сімейні форми",1889906045,[["name","Назва"],["description","Опис"],["note","Примітка"]]]};
 async function all(t){let out=[];for(let i=0;;i+=1000){const d=ok(await db.from(t).select("*").order("id").range(i,i+999));out.push(...d);if(d.length<1000)return out}}
 function csv(s){const o=[];let r=[],f="",q=false;s=s.replace(/^\uFEFF/,"");for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c=='"'){if(s[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==","){r.push(f);f=""}else if(c=="\n"){r.push(f);o.push(r);r=[];f=""}else if(c!="\r")f+=c}if(f||r.length){r.push(f);o.push(r)}return o}
-async function importSheet(t){const[,gid,cols]=T[t];
- const res=await fetch(gid===""?S.split("?")[0]+"?output=csv":S+gid);if(!res.ok)return alert("Аркуш недоступний");
- const[head,...rows]=csv(await res.text());
- const data=rows.filter(r=>r.some(c=>c.trim())).map((r,n)=>Object.fromEntries(cols.map(([k,l],i)=>{let x=head.findIndex(v=>v.trim()==l);if(x<0&&(t=="news"||t=="family_forms"))x=i;return[k,(r[x]||"").trim()]})));
- if(confirm(`Імпортувати рядків: ${data.length}?`)){ok(await db.from(t).insert(data));table(t)}}
 async function table(t){const[,,cols]=T[t],rows=await all(t),changed=new Map(),body=h("tbody");dirty=false;
  const line=row=>{const tr=h("tr",{},cols.map(([k])=>h("td",{},h("input",{value:row[k]??"",oninput:e=>{row[k]=e.target.value;changed.set(row,tr);tr.className="dirty";dirty=true}}))),
   h("td",{},h("button",{className:"ghost",textContent:"Видалити",onclick:async()=>{if(!confirm("Видалити рядок?"))return;if(row.id&&!row.isNew)ok(await db.from(t).delete().eq("id",row.id));changed.delete(row);tr.remove()}})));return tr};
@@ -26,8 +20,7 @@ async function table(t){const[,,cols]=T[t],rows=await all(t),changed=new Map(),b
  const save=async()=>{for(const[row,tr]of changed){const{isNew,...v}=row;const d=ok(isNew?await db.from(t).insert(v).select().single():await db.from(t).update(v).eq("id",row.id).select().single());Object.assign(row,d);delete row.isNew;tr.className="";changed.delete(row)}dirty=false;alert("Збережено")};
  const add=()=>{const row={isNew:true},tr=line(row);body.prepend(tr);tr.querySelector("input").focus()};
  const find=h("input",{placeholder:"Пошук",oninput:e=>{for(const tr of body.children)tr.hidden=![...tr.querySelectorAll("input")].some(i=>i.value.toLowerCase().includes(e.target.value.toLowerCase()))}});
- main.replaceChildren(h("div",{className:"bar"},h("button",{textContent:"Зберегти",onclick:save}),h("button",{className:"ghost",textContent:"Додати",onclick:add}),
-  rows.length?"":h("button",{className:"ghost",textContent:"Імпорт з Google Таблиці",onclick:()=>importSheet(t)}),find),
+ main.replaceChildren(h("div",{className:"bar"},h("button",{textContent:"Зберегти",onclick:save}),h("button",{className:"ghost",textContent:"Додати",onclick:add}),find),
   h("div",{className:"wrap"},h("table",{},h("thead",{},h("tr",{},cols.map(c=>h("th",{},c[1])),h("th"))),body)))}
 async function users(){const list=ok(await db.from("profiles").select("*").order("created_at"));
  const call=async body=>{const r=await db.functions.invoke("admin-users",{body});if(r.error)return alert("Не вдалося виконати. Перевірте, чи опублікована функція admin-users і чи пароль не коротший за 8 символів.");alert("Готово");users()};
