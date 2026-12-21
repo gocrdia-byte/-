@@ -18,27 +18,62 @@
   loadNews_ = async () => { try { return await all("news"); } catch (e) { return []; } };
   loadFamily_ = async () => { try { return (await all("family_forms")).map(x => ({ name: x.name, desc: x.description || "", note: x.note || "" })); } catch (e) { return null; } };
 
+  const preview = new URLSearchParams(location.search).has("preview");
   const bar = document.body.appendChild(document.createElement("marquee"));
-  bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;background:#2B0B6F;color:#fff;padding:7px 0;border-top:3px solid #FF5B7F;z-index:50;display:none";
-  const base = TABS.slice();
-  function apply(v) {
-    if (v.tabs) TABS.splice(0, TABS.length, ...v.tabs.filter(t => t.on).map(t => { const b = base.find(x => x[0] === t.id); return b && [t.id, t.label, b[2]]; }).filter(Boolean));
-    const q = s => document.querySelector(s);
-    if (v.title) q(".ttl .t").textContent = v.title;
-    if (v.subtitle) q(".ttl .s").textContent = v.subtitle;
-    if (v.logo && q(".tile img")) q(".tile img").src = v.logo;
-    renderTabs();
+  const view = document.getElementById("view");
+  const top = document.createElement("div"), bottom = document.createElement("div");
+  view.before(top); view.after(bottom);
+  const base = TABS.slice(), origRender = renderTabs, q = s => document.querySelector(s);
+  const defaults = [q(".ttl .t").innerHTML, q(".ttl .s").textContent, q(".tile img")?.src];
+  let cfg = {};
+  const safe = u => /^(https?:|tel:|mailto:|data:image\/)/i.test(u || "") ? u : "";
+  function block(b) {
+    const el = (t, p) => Object.assign(document.createElement(t), p);
+    if (b.type === "heading") return el("h2", { textContent: b.text || "" });
+    if (b.type === "image") return el("img", { src: safe(b.url), alt: b.text || "", style: "width:100%;border-radius:10px;display:block;margin:8px 0" });
+    if (b.type === "button") return el("a", { className: "btn", textContent: b.text || "", href: safe(b.url), target: "_blank", rel: "noopener", style: "display:block;text-align:center;margin:8px 0" });
+    return el("div", { className: b.type === "card" ? "card" : "", textContent: b.text || "", style: "white-space:pre-wrap;margin:8px 0" });
   }
-  async function refresh() {
-    let v = {};
-    try { const { data, error } = await db.from("app_settings").select("value").eq("id", "app").single(); if (error) throw error; v = data.value; localStorage.setItem(KEY, JSON.stringify(v)); }
-    catch (e) { v = JSON.parse(localStorage.getItem(KEY) || "{}"); }
-    apply(v);
+  function blocks() {
+    const list = state.docId ? [] : (cfg.blocks || []).filter(b => b.tab === state.tab);
+    for (const [box, pos] of [[top, "top"], [bottom, "bottom"]]) {
+      box.style.padding = list.length ? "0 16px" : "0";
+      box.replaceChildren(...list.filter(b => (b.pos || "bottom") === pos).map(block));
+    }
+    if (String(state.tab).startsWith("c_")) queueMicrotask(() => view.replaceChildren());
+  }
+  renderTabs = () => { origRender(); blocks(); };
+  async function apply(v) {
+    cfg = v;
+    const list = v.tabs ? v.tabs.filter(t => t.on).map(t => { const b = base.find(x => x[0] === t.id); return (b || t.id.startsWith("c_")) && [t.id, t.label, (b || base[4])[2]]; }).filter(Boolean) : base;
+    TABS.splice(0, TABS.length, ...list);
+    if (v.title) q(".ttl .t").textContent = v.title; else q(".ttl .t").innerHTML = defaults[0];
+    q(".ttl .s").textContent = v.subtitle || defaults[1];
+    if (q(".tile img")) q(".tile img").src = v.logo || defaults[2];
     let text = v.ticker;
     if (!text) text = (await loadNews_().catch(() => [])).map(n => n.title).join("   •   ");
     bar.textContent = text || "";
-    bar.style.display = v.tickerOn !== false && text ? "block" : "none";
-    document.body.style.paddingBottom = bar.style.display === "none" ? "" : "44px";
+    const show = v.tickerOn !== false && !!text, up = v.tickerPos === "top";
+    bar.style.cssText = "background:#2B0B6F;color:#fff;padding:7px 0;left:0;right:0;z-index:50;border:0 solid #FF5B7F;display:" + (show ? "block" : "none") +
+      (up ? ";position:sticky;top:0;border-bottom-width:3px" : ";position:fixed;bottom:0;border-top-width:3px");
+    if (up) document.body.prepend(bar); else document.body.append(bar);
+    document.body.style.paddingBottom = show && !up ? "44px" : "";
+    renderTabs();
+  }
+  async function refresh() {
+    if (preview) return;
+    let v;
+    try { const { data, error } = await db.from("app_settings").select("value").eq("id", "app").single(); if (error) throw error; v = data.value; localStorage.setItem(KEY, JSON.stringify(v)); }
+    catch (e) { v = JSON.parse(localStorage.getItem(KEY) || "{}"); }
+    await apply(v);
+  }
+  if (preview) {
+    addEventListener("message", async e => {
+      if (e.origin !== location.origin || !e.data?.draft) return;
+      if (state.tab !== e.data.tab) { state.tab = e.data.tab; state.docId = null; render(); }
+      await apply(e.data.draft);
+    });
+    parent.postMessage("ready", location.origin);
   }
   refresh();
   let timer;
