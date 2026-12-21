@@ -32,7 +32,13 @@ async function table(t){
  dirty=false;
  const opts={}, lists={};
  const st=cols.some(c=>c[2]==="sub")?(ok(await db.from("app_settings").select("value").eq("id","app").single()).value?.structure||{}):{};
- const subsOf=hid=>st.subdistricts?.[hid]||[];
+ // Офіційні райони в місті є лише у трьох громадах
+ const CITY={"дніпровська":["Амур-Нижньодніпровський","Індустріальний","Новокодацький","Самарський","Соборний","Центральний","Чечелівський","Шевченківський"],
+  "кам’янська":["Дніпровський","Заводський","Південний"],
+  "криворізька":["Довгинцівський","Інгулецький","Металургійний","Покровський","Саксаганський","Тернівський","Центрально-Міський"]};
+ const hromNames=cols.some(c=>c[2]==="sub")?Object.fromEntries((await all("hromady")).map(g=>[g.id,g.name])):{};
+ const subsOf=hid=>{const key=String(hromNames[hid]||"").trim().toLowerCase().replace(/['ʼ`]/g,"’").split(" ")[0];
+  return CITY[key]?CITY[key].map(x=>x+" район"):st.subdistricts?.[hid]||[]};
  for(const c of cols){
   const[k,,kind,src]=c;
   if(kind==="sel"){
@@ -48,9 +54,9 @@ async function table(t){
   const[k,,kind]=c;
   if(kind==="sel"||kind==="sub"){
    const list=kind==="sub"?subsOf(row.hromada_id).map(x=>[x,x]):opts[k];
-   const cur=row[k]??"", items=[["","— не вказано —"],...list];
+   const cur=row[k]??"", none=kind==="sub"&&!list.length, items=[["",none?"Не застосовується":"— не вказано —"],...list];
    if(cur&&!items.some(x=>x[0]===cur))items.push([cur,cur+" (немає в списку)"]);
-   return h("select",{onchange:e=>{row[k]=e.target.value;mark(row,tr);if(k==="hromada_id"){row.district="";redraw()}}},
+   return h("select",{disabled:none&&!cur,onchange:e=>{row[k]=e.target.value;mark(row,tr);if(k==="hromada_id"){row.district="";redraw()}}},
     items.map(([v,l])=>h("option",{value:v,textContent:l,selected:v===cur})));
   }
   const el=h("input",{value:row[k]??"",oninput:e=>{row[k]=e.target.value;mark(row,tr)}});
