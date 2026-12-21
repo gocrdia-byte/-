@@ -359,13 +359,19 @@ async function fetchText(url) {
 function buildData(npaRows, regRows, hromRows, contRows) {
   const npa = npaRows.map(r => ({ topic: r["Сфера"], title: r["Назва"], number: r["Номер"], url: r["Посилання"] }))
     .filter(n => n.title && n.url);
-  const regions = regRows.map(r => ({ id: r["ID"], name: r["Назва"], hromady: [] }));
+  const CITY_ID = /^R(.+)-(\d+)$/i;
+  const regions = regRows.filter(r => !CITY_ID.test(r["ID"])).map(r => ({ id: r["ID"], name: r["Назва"], hromady: [] }));
   const regById = Object.fromEntries(regions.map(r => [r.id, r]));
   const hromById = {};
   for (const r of hromRows) {
     const g = { id: r["ID"], name: r["Назва"], contacts: [] };
     hromById[g.id] = g;
     regById[r["Район_ID"]]?.hromady.push(g);
+  }
+  for (const r of [...regRows].sort((a, b) => String(a["ID"]).localeCompare(String(b["ID"]), "uk", { numeric: true }))) {
+    const m = String(r["ID"]).match(CITY_ID);
+    const g = m && Object.values(hromById).find(x => String(x.id).toLowerCase() === m[1].toLowerCase());
+    if (g) (g.city ??= []).push(r["Назва"]);
   }
   for (const r of contRows) {
     if (r["Громада_ID"] !== "oblast") hromById[r["Громада_ID"]]?.contacts.push({ name: r["Установа"], cat: r["Категорія"], phone: r["Телефон"], email: r["Email"], note: r["Примітка"], address: r["Адреса"] || "", district: r["Район"] || "" });
@@ -571,7 +577,7 @@ function textBlock(key) {
 function subdistricts(g) {
   const listed = (structOf().subdistricts || {})[g.id] || [];
   const fromContacts = g.contacts.map(c => c.district).filter(Boolean);
-  return [...new Set([...listed, ...fromContacts])].filter(d => !hiddenAt("d:" + g.id + "|" + d));
+  return [...new Set([...(g.city || []), ...listed, ...fromContacts])].filter(d => !hiddenAt("d:" + g.id + "|" + d));
 }
 
 function subCrumb() {
