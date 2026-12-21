@@ -3,24 +3,70 @@ function h(tag,props={},...kids){const e=document.createElement(tag);Object.assi
 if(!CFG.url){main.textContent="Заповніть url і key у файлі config.js.";throw 0}
 const db=supabase.createClient(CFG.url,CFG.key); let me, dirty=false;
 const ok=r=>{if(r.error){alert("Помилка: "+r.error.message);throw r.error}return r.data};
-// поле: [колонка Supabase, підпис = заголовок у Google Таблиці]
+const CATS=["Поліція","Служба у справах дітей","Екстрене реагування","Освіта","Охорона здоров’я та реабілітація","Соціальний захист","Притулки та центри для постраждалих","Інші суб’єкти"];
+const LEVELS=[["Обласний","Обласний"],["Всеукраїнський","Всеукраїнський"]];
+// поле: [колонка, підпис = заголовок у CSV, тип, джерело]
+// тип: sel — випадаючий список; sub — підрайон вибраної громади (з Конструктора); list — підказки з уже внесених значень; текст — звичайне поле
 const T={
- contacts:["Контакти",528835000,[["hromada_id","Громада_ID"],["name","Установа"],["cat","Категорія"],["phone","Телефон"],["email","Email"],["note","Примітка"],["district","Район"],["level","Рівень"]]],
+ contacts:["Контакти",528835000,[["hromada_id","Громада_ID","sel","hromady"],["name","Установа","list"],["cat","Категорія","sel","cats"],["district","Район","sub"],["address","Адреса"],["phone","Телефон"],["email","Email"],["note","Примітка"],["level","Рівень","sel","levels"]]],
  regions:["Райони",493817484,[["id","ID"],["name","Назва"]]],
- hromady:["Громади",2099745989,[["id","ID"],["region_id","Район_ID"],["name","Назва"]]],
+ hromady:["Громади",2099745989,[["id","ID"],["region_id","Район_ID","sel","regions"],["name","Назва"]]],
  npa:["НПА","",[["topic","Сфера"],["title","Назва"],["number","Номер"],["url","Посилання"]]],
  news:["Новини",1394524233,[["date","Дата"],["cat","Категорія"],["title","Заголовок"],["text","Текст"],["link","Посилання"],["photo","Фото"]]],
  family_forms:["Сімейні форми",1889906045,[["name","Назва"],["description","Опис"],["note","Примітка"]]]};
 async function all(t){let out=[];for(let i=0;;i+=1000){const d=ok(await db.from(t).select("*").order("id").range(i,i+999));out.push(...d);if(d.length<1000)return out}}
 function csv(s){const o=[];let r=[],f="",q=false;s=s.replace(/^\uFEFF/,"");for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c=='"'){if(s[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==","){r.push(f);f=""}else if(c=="\n"){r.push(f);o.push(r);r=[];f=""}else if(c!="\r")f+=c}if(f||r.length){r.push(f);o.push(r)}return o}
-async function table(t){const[,,cols]=T[t],rows=await all(t),changed=new Map(),body=h("tbody");dirty=false;
- const line=row=>{const tr=h("tr",{},cols.map(([k])=>h("td",{},h("input",{value:row[k]??"",oninput:e=>{row[k]=e.target.value;changed.set(row,tr);tr.className="dirty";dirty=true}}))),
-  h("td",{},h("button",{className:"ghost",textContent:"Видалити",onclick:async()=>{if(!confirm("Видалити рядок?"))return;if(row.id&&!row.isNew)ok(await db.from(t).delete().eq("id",row.id));changed.delete(row);tr.remove()}})));return tr};
+async function importCsv(t,cols,f){
+ const[head=[],...rows]=csv(await f.text()), names=head.map(x=>x.trim());
+ const idx=cols.map(([k,l])=>{let i=names.indexOf(l);if(i<0)i=names.indexOf(k);return i});
+ if(idx.every(i=>i<0))return alert("У файлі немає жодного потрібного заголовка. У першому рядку мають бути назви колонок (як у таблиці).");
+ const items=rows.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(cols.map(([k],j)=>[k,idx[j]>=0?(r[idx[j]]||"").trim():""])));
+ if(!confirm(`Додати ${items.length} рядків до «${T[t][0]}»?`))return;
+ for(let i=0;i<items.length;i+=500)ok(await db.from(t).insert(items.slice(i,i+500)));
+ alert("Імпортовано рядків: "+items.length);table(t);
+}
+async function table(t){
+ const[title,,cols]=T[t], rows=await all(t), changed=new Map(), body=h("tbody");
+ dirty=false;
+ const opts={}, lists={};
+ const st=cols.some(c=>c[2]==="sub")?(ok(await db.from("app_settings").select("value").eq("id","app").single()).value?.structure||{}):{};
+ const subsOf=hid=>st.subdistricts?.[hid]||[];
+ for(const c of cols){
+  const[k,,kind,src]=c;
+  if(kind==="sel") opts[k]=src==="hromady"?(await all("hromady")).map(g=>[g.id,g.name]):src==="regions"?(await all("regions")).map(r=>[r.id,r.name]):src==="cats"?CATS.map(x=>[x,x]):LEVELS;
+  if(kind==="list") lists[k]=[...new Set(rows.map(r=>r[k]).filter(Boolean))].sort();
+ }
+ const mark=(row,tr)=>{changed.set(row,tr);tr.className="dirty";dirty=true};
+ const field=(row,tr,c,redraw)=>{
+  const[k,,kind]=c;
+  if(kind==="sel"||kind==="sub"){
+   const list=kind==="sub"?subsOf(row.hromada_id).map(x=>[x,x]):opts[k];
+   const cur=row[k]??"", items=[["","— не вказано —"],...list];
+   if(cur&&!items.some(x=>x[0]===cur))items.push([cur,cur+" (немає в списку)"]);
+   return h("select",{onchange:e=>{row[k]=e.target.value;mark(row,tr);if(k==="hromada_id"){row.district="";redraw()}}},
+    items.map(([v,l])=>h("option",{value:v,textContent:l,selected:v===cur})));
+  }
+  const el=h("input",{value:row[k]??"",oninput:e=>{row[k]=e.target.value;mark(row,tr)}});
+  if(kind==="list")el.setAttribute("list","dl-"+t+"-"+k);
+  return el;
+ };
+ const line=row=>{
+  const tr=h("tr",{}), cells=[];
+  const redraw=()=>{const i=cols.findIndex(c=>c[2]==="sub");if(i>=0)cells[i].replaceChildren(field(row,tr,cols[i],redraw))};
+  cols.forEach((c,i)=>cells[i]=h("td",{},field(row,tr,c,redraw)));
+  tr.append(...cells,h("td",{},h("button",{className:"ghost",textContent:"Видалити",onclick:async()=>{if(!confirm("Видалити рядок?"))return;if(row.id&&!row.isNew)ok(await db.from(t).delete().eq("id",row.id));changed.delete(row);tr.remove()}})));
+  return tr;
+ };
  body.append(...rows.map(line));
  const save=async()=>{for(const[row,tr]of changed){const{isNew,...v}=row;const d=ok(isNew?await db.from(t).insert(v).select().single():await db.from(t).update(v).eq("id",row.id).select().single());Object.assign(row,d);delete row.isNew;tr.className="";changed.delete(row)}dirty=false;alert("Збережено")};
- const add=()=>{const row={isNew:true},tr=line(row);body.prepend(tr);tr.querySelector("input").focus()};
- const find=h("input",{placeholder:"Пошук",oninput:e=>{for(const tr of body.children)tr.hidden=![...tr.querySelectorAll("input")].some(i=>i.value.toLowerCase().includes(e.target.value.toLowerCase()))}});
- main.replaceChildren(h("div",{className:"bar"},h("button",{textContent:"Зберегти",onclick:save}),h("button",{className:"ghost",textContent:"Додати",onclick:add}),find),
+ const add=()=>{const row={isNew:true},tr=line(row);changed.set(row,tr);tr.className="dirty";dirty=true;body.prepend(tr);tr.querySelector("input,select").focus()};
+ const find=h("input",{placeholder:"Пошук",oninput:e=>{for(const tr of body.children)tr.hidden=![...tr.querySelectorAll("input,select")].some(i=>(i.value||"").toLowerCase().includes(e.target.value.toLowerCase()))}});
+ const file=h("input",{type:"file",accept:".csv,text/csv",hidden:true,onchange:e=>{const f=e.target.files[0];if(f)importCsv(t,cols,f);e.target.value=""}});
+ const delAll=async()=>{if(!confirm(`Видалити ВСІ записи таблиці «${title}»? Це не можна скасувати.`)||!confirm("Остаточно? Усі рядки буде стерто."))return;ok(await db.from(t).delete().not("id","is",null));table(t)};
+ const dls=Object.entries(lists).map(([k,vals])=>h("datalist",{id:"dl-"+t+"-"+k},vals.map(x=>h("option",{value:x}))));
+ main.replaceChildren(h("div",{className:"bar",style:"flex-wrap:wrap"},h("button",{textContent:"Зберегти",onclick:save}),h("button",{className:"ghost",textContent:"Додати",onclick:add}),
+   h("button",{className:"ghost",textContent:"Імпорт CSV",onclick:()=>file.click()}),h("button",{className:"ghost",textContent:"Видалити всі",onclick:delAll}),find,file),
+  ...dls,
   h("div",{className:"wrap"},h("table",{},h("thead",{},h("tr",{},cols.map(c=>h("th",{},c[1])),h("th"))),body)))}
 async function users(){const list=ok(await db.from("profiles").select("*").order("created_at"));
  const call=async body=>{const r=await db.functions.invoke("admin-users",{body});if(r.error)return alert("Не вдалося виконати. Перевірте, чи опублікована функція admin-users і чи пароль не коротший за 8 символів.");alert("Готово");users()};

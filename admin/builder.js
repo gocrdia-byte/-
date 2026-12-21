@@ -21,6 +21,36 @@ async function design(){
  const sortable=(el,arr,item)=>{el.draggable=true;el.ondragstart=()=>drag=item;el.ondragover=e=>e.preventDefault();el.ondrop=e=>{e.preventDefault();if(arr.includes(drag)&&drag!==item)move(arr,arr.indexOf(drag),arr.indexOf(item))};return el};
  const types=[["heading","Заголовок"],["text","Текст"],["card","Картка"],["button","Кнопка"],["image","Зображення"],["partner","Партнер"]];
  const upload=(o,k)=>h("input",{type:"file",accept:"image/png,image/jpeg",onchange:async e=>{const f=e.target.files[0];if(!f)return;const img=await createImageBitmap(f),s=Math.min(1,500/Math.max(img.width,img.height)),c=h("canvas",{width:img.width*s,height:img.height*s});c.getContext("2d").drawImage(img,0,0,c.width,c.height);o[k]=c.toDataURL("image/png");if(o[k].length>400000)o[k]=c.toDataURL("image/jpeg",.85);change()}});
+
+ // ===== Структура Суб’єктів: райони, громади, підрайони, тексти сторінок =====
+ // Ключі: "root" — головна; "r:<район>"; "h:<громада>"; "d:<громада>|<підрайон>"
+ async function structSection(){
+  const st=v.structure??={}; st.subdistricts??={}; st.hidden??={}; st.text??={};
+  const[regs,hroms]=await Promise.all([all("regions"),all("hromady")]);
+  const ctl=(key,label)=>h("label",{style:"display:flex;gap:6px;align-items:center"},
+   h("input",{type:"checkbox",checked:!st.hidden[key],style:"width:auto;min-width:0",onchange:e=>{if(e.target.checked)delete st.hidden[key];else st.hidden[key]=true;change()}}),label);
+  const txt=(key,ph)=>h("textarea",{rows:2,value:st.text[key]||"",placeholder:ph,style:"width:100%;box-sizing:border-box",oninput:e=>{st.text[key]=e.target.value;change()}});
+  const box=(...kids)=>h("div",{style:"background:#fff;border:2px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:6px"},...kids);
+  const subRows=hid=>{
+   const list=st.subdistricts[hid]??=[], addIn=h("input",{placeholder:"Назва підрайону, наприклад «Соборний район»"});
+   return [...list.map((name,i)=>h("div",{style:"display:grid;gap:4px;border-top:1px dashed var(--line);padding-top:6px"},
+     h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},h("b",{style:"flex:1;min-width:160px"},"▸ "+name),
+      ctl("d:"+hid+"|"+name,"Показувати"),btn("Видалити",()=>{list.splice(i,1);change();draw()})),
+     txt("d:"+hid+"|"+name,"Текст сторінки підрайону (порожньо — без тексту)"))),
+    h("div",{className:"bar"},addIn,btn("+ Додати підрайон",()=>{const n=addIn.value.trim();if(!n)return;if(!list.includes(n))list.push(n);change();draw()}))];
+  };
+  const hromCard=g=>h("div",{style:"display:grid;gap:6px;padding-left:10px;border-left:3px solid var(--violet)"},
+   h("b",{},"Громада: "+g.name),ctl("h:"+g.id,"Показувати в застосунку"),txt("h:"+g.id,"Текст сторінки громади (порожньо — без тексту)"),...subRows(g.id));
+  const sections=[box(h("b",{},"Головна сторінка «Суб’єкти»"),txt("root","Текст на головній сторінці (порожньо — без тексту)"))];
+  for(const r of regs)sections.push(box(h("b",{},"Район: "+r.name),ctl("r:"+r.id,"Показувати в застосунку"),txt("r:"+r.id,"Текст сторінки району (порожньо — без тексту)"),
+   ...hroms.filter(g=>g.region_id===r.id).map(hromCard)));
+  const orphan=hroms.filter(g=>!regs.some(r=>r.id===g.region_id));
+  if(orphan.length)sections.push(box(h("b",{},"Громади без району (вкажіть район в адмінці «Громади»)"),...orphan.map(hromCard)));
+  return h("div",{style:"display:grid;gap:8px"},h("h3",{},"Структура Суб’єктів: райони, громади, підрайони"),
+   h("p",{class:"note"},"Тут можна змінити тексти сторінок, сховати район чи громаду, додати або прибрати підрайон. Райони і громади створюються в розділах «Райони» та «Громади»."),
+   ...sections);
+ }
+
  async function draw(){
   const versions=ok(await db.from("app_versions").select("*").order("id",{ascending:false}).limit(20));
   panel.replaceChildren(
@@ -39,6 +69,7 @@ async function design(){
      select(String(b.w||100),[["100","На всю ширину"],["50","Половина"],["33","Третина"]],x=>{b.w=+x;change()}),
      select(b.tab==="*"?"*":"one",[["one","Тільки на цій вкладці"],["*","На всіх вкладках"]],x=>{b.tab=x==="*"?"*":tab;change();draw()}),
      btn("Видалити",()=>{v.blocks.splice(v.blocks.indexOf(b),1);change();draw()})),v.blocks,b);cards.set(b,card);return card}),
+   ...(tab==="sub"?[await structSection()]:[]),
    h("div",{className:"bar",style:"flex-wrap:wrap"},types.map(([type,l])=>btn("+ "+l,()=>{v.blocks.push({tab:type==="partner"?"*":tab,type,text:type==="partner"?"Назва партнера":l,url:"",pos:type==="partner"?"footer":"bottom"});change();draw()}))),
    input(v,"partnersTitle","Заголовок над партнерами"),
    h("h3",{},"Стрічка новин"),input(v,"ticker","Свій текст (порожньо: заголовки новин)"),
