@@ -4,11 +4,10 @@
   const db = supabase.createClient(CFG.url, CFG.key), KEY = "bezpechne_settings";
   const all = async t => { let o = []; for (let i = 0;; i += 1000) { const { data, error } = await db.from(t).select("*").order("id").range(i, i + 999); if (error) throw error; o.push(...data); if (data.length < 1000) return o; } };
   const ru = (rows, map) => rows.map(r => Object.fromEntries(Object.entries(map).map(([k, c]) => [k, r[c] || ""])));
-  const oldData = loadData, oldNews = loadNews_, oldFamily = loadFamily_;
+  const oldData = loadData;
   loadData = async () => {
     try {
       const [n, r, hr, c] = await Promise.all(["npa", "regions", "hromady", "contacts"].map(all));
-      if (!c.length || !r.length || !hr.length || !n.length) return oldData();
       const data = buildData(ru(n, { "Сфера": "topic", "Назва": "title", "Номер": "number", "Посилання": "url" }), ru(r, { ID: "id", "Назва": "name" }),
         ru(hr, { ID: "id", "Район_ID": "region_id", "Назва": "name" }),
         ru(c, { "Громада_ID": "hromada_id", "Установа": "name", "Категорія": "cat", "Телефон": "phone", Email: "email", "Примітка": "note", "Район": "district", "Рівень": "level" }));
@@ -16,8 +15,8 @@
       return { data, offline: false };
     } catch (e) { return oldData(); }
   };
-  loadNews_ = async () => { try { const d = await all("news"); if (d.length) return d; } catch (e) {} return oldNews(); };
-  loadFamily_ = async () => { try { const d = await all("family_forms"); if (d.length) return d.map(x => ({ name: x.name, desc: x.description || "", note: x.note || "" })); } catch (e) {} return oldFamily(); };
+  loadNews_ = async () => { try { return await all("news"); } catch (e) { return []; } };
+  loadFamily_ = async () => { try { return (await all("family_forms")).map(x => ({ name: x.name, desc: x.description || "", note: x.note || "" })); } catch (e) { return null; } };
 
   const bar = document.body.appendChild(document.createElement("marquee"));
   bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;background:#2B0B6F;color:#fff;padding:7px 0;border-top:3px solid #FF5B7F;z-index:50;display:none";

@@ -163,12 +163,6 @@ h3{font:600 16px Montserrat,system-ui,sans-serif;margin:18px 4px 8px;color:var(-
 
 <script>
 // ===== НАЛАШТУВАННЯ =====
-const SHEETS = {
-  npa:      "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?output=csv",
-  regions:  "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?gid=493817484&single=true&output=csv",
-  hromady:  "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?gid=2099745989&single=true&output=csv",
-  contacts: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?gid=528835000&single=true&output=csv"
-};
 const CACHE_KEY = "bezpechne_cache_v1";
 const LAST_UPDATE = "02.12.2026";
 const ADMIN = {
@@ -376,17 +370,9 @@ function buildData(npaRows, regRows, hromRows, contRows) {
   return { npa, regions, oblast: contRows.filter(r => r["Громада_ID"] === "oblast").map(r => ({ name: r["Установа"], cat: r["Категорія"], phone: r["Телефон"], email: r["Email"], note: r["Примітка"], level: r["Рівень"] || inferLevel(r["Установа"]) })) };
 }
 async function loadData() {
-  try {
-    const [npaT, regT, hromT, contT] = await Promise.all(
-      ["npa", "regions", "hromady", "contacts"].map(k => fetchText(SHEETS[k])));
-    const data = buildData(toObjects(npaT), toObjects(regT), toObjects(hromT), toObjects(contT));
-    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
-    return { data, offline: false };
-  } catch (e) {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) return { data: JSON.parse(cached), offline: true };
-    throw e;
-  }
+  const cached = localStorage.getItem(CACHE_KEY);
+  if (cached) return { data: JSON.parse(cached), offline: true };
+  throw new Error("no data");
 }
 
 // ===== ІНТЕРФЕЙС =====
@@ -1134,7 +1120,7 @@ function teamView() {
 // ================= Новини =================
 // Адреса опублікованого аркуша «7_Новини» (CSV): Дата | Категорія | Заголовок | Текст | Посилання.
 // Поки порожня — розділ показує повідомлення, що новини ще не підключено.
-const NEWS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?gid=1394524233&single=true&output=csv";
+const NEWS_URL = true;
 function parseCsv_(t) {
   const rows = []; let row = [], cell = "", q = false;
   for (let i = 0; i < t.length; i++) {
@@ -1152,11 +1138,7 @@ let NEWS_CACHE = null;
 async function loadNews_() {
   if (NEWS_CACHE) return NEWS_CACHE;
   if (!NEWS_URL) return [];
-  const r = await fetch(NEWS_URL);
-  const rows = parseCsv_(await r.text());
-  const head = rows.shift() || [];
-  NEWS_CACHE = rows.filter(x => x.length >= 3 && x[2]).map(x => ({ date: x[0], cat: x[1], title: x[2], text: x[3] || "", link: x[4] || "", photo: x[5] || "" }));
-  return NEWS_CACHE;
+  return [];
 }
 async function newsView() {
   const v = document.getElementById("view");
@@ -1180,15 +1162,9 @@ async function newsView() {
 
 // ================= Сімейні форми виховання =================
 // Адреса опублікованого аркуша «8_Сімейні_форми» (CSV). Поки порожня — вбудований довідковий текст.
-const FAMILY_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZeEFArIlCgp7JC-1D34eCX94-SSJPW-1eJWXym9EeyRN3wu6p6JsyngBC0nRsv0FF_CqTgf1uFTEK/pub?gid=1889906045&single=true&output=csv";
 let FAMILY_CACHE = null;
 async function loadFamily_() {
-  if (FAMILY_CACHE) return FAMILY_CACHE;
-  if (!FAMILY_URL) return null;
-  const rows = parseCsv_(await (await fetch(FAMILY_URL)).text());
-  rows.shift();
-  FAMILY_CACHE = rows.filter(x => x[0]).map(x => ({ name: x[0], desc: x[1] || "", note: x[2] || "" }));
-  return FAMILY_CACHE;
+  return null;
 }
 async function familyView() {
   const v = document.getElementById("view");
@@ -1230,7 +1206,7 @@ function render() {
 }
 
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="bridge.js"></script>
 <script>

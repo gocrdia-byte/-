@@ -8,8 +8,6 @@ const FIXED_RECIPIENTS = [
   { name: "Головне управління Національної соціальної сервісної служби у Дніпропетровській області", email: "info@dp.nssu.gov.ua" }
 ];
 
-// Адреса таблиці-журналу (Google Apps Script). Порожній рядок — журнал не веде.
-const LOG_URL = "https://script.google.com/macros/s/AKfycbxicWVVk5lTVFuIXfFFpyInc8Yh50j4MLUmV2kcCIEetPewfQn5Tmty413CIHyE4H1H/exec";
 
 const CONSENT = [
   "Я розумію, що Система не надсилає підготовлений документ жодному органу і що я маю подати його самостійно.",
@@ -680,11 +678,12 @@ function fsConsentBlock() {
 }
 
 async function fsLogEvent(event, hromadaId, scenario) {
-  if (!LOG_URL) return;
+  if (!window.CFG || !CFG.url) return;
   try {
-    await fetch(LOG_URL, { method: "POST", mode: "no-cors",
-      body: JSON.stringify({ ts: new Date().toISOString(), event: event, scenario: scenario || "", hromada: hromadaId || "", version: "1.1" }) });
-  } catch (e) { /* журнал не блокує роботу */ }
+    await fetch(CFG.url + "/rest/v1/form_events", { method: "POST",
+      headers: { apikey: CFG.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ event: event, scenario: scenario || "", hromada: hromadaId || "", version: "1.1" }) });
+  } catch (e) {}
 }
 
 async function fsLog() {
