@@ -27,23 +27,32 @@ async function importCsv(t,cols,f){
 }
 // додає до списку значення, які вже є в таблиці, щоб вони не показувалися як «немає в списку»
 function merge(base,vals){const m=new Map(base);for(const x of vals)if(x&&!m.has(x))m.set(x,x);return [...m]}
+const CITY_ID=/^R(.+)-(\d+)$/i;
+const CITY={"дніпровська":["Амур-Нижньодніпровський","Індустріальний","Новокодацький","Самарський","Соборний","Центральний","Чечелівський","Шевченківський"],
+ "кам’янська":["Дніпровський","Заводський","Південний"],
+ "криворізька":["Довгинцівський","Інгулецький","Металургійний","Покровський","Саксаганський","Тернівський","Центрально-Міський"]};
+async function addCityDistricts(){
+ const have=new Set((await all("regions")).map(r=>String(r.id).toLowerCase())),rows=[],found=new Set();
+ for(const g of await all("hromady")){const key=String(g.name||"").trim().toLowerCase().replace(/['ʼ`]/g,"’").split(" ")[0];
+  if(!CITY[key])continue;found.add(key);
+  CITY[key].forEach((n,i)=>{const id="R"+g.id+"-"+(i+1);if(!have.has(id.toLowerCase()))rows.push({id,name:n+" район"})})}
+ if(rows.length)ok(await db.from("regions").insert(rows));
+ alert("Додано рядків: "+rows.length+(found.size<3?". Не всі три громади знайдено за назвою, перевірте вкладку «Громади».":""));
+ table("regions");
+}
 async function table(t){
  const[title,,cols]=T[t], rows=await all(t), changed=new Map(), body=h("tbody");
  dirty=false;
  const opts={}, lists={};
  const st=cols.some(c=>c[2]==="sub")?(ok(await db.from("app_settings").select("value").eq("id","app").single()).value?.structure||{}):{};
- // Офіційні райони в місті є лише у трьох громадах
- const CITY={"дніпровська":["Амур-Нижньодніпровський","Індустріальний","Новокодацький","Самарський","Соборний","Центральний","Чечелівський","Шевченківський"],
-  "кам’янська":["Дніпровський","Заводський","Південний"],
-  "криворізька":["Довгинцівський","Інгулецький","Металургійний","Покровський","Саксаганський","Тернівський","Центрально-Міський"]};
- const hromNames=cols.some(c=>c[2]==="sub")?Object.fromEntries((await all("hromady")).map(g=>[g.id,g.name])):{};
- const subsOf=hid=>{const key=String(hromNames[hid]||"").trim().toLowerCase().replace(/['ʼ`]/g,"’").split(" ")[0];
-  return CITY[key]?CITY[key].map(x=>x+" район"):st.subdistricts?.[hid]||[]};
+ // Районами міста є рядки «Райони» з ID виду R<ID громади>-<номер>, наприклад Rh1-1
+ const cityRows=cols.some(c=>c[2]==="sub")?(await all("regions")).filter(r=>CITY_ID.test(r.id)):[];
+ const subsOf=hid=>[...new Set([...cityRows.filter(r=>r.id.match(CITY_ID)[1].toLowerCase()===String(hid).toLowerCase()).sort((a,b)=>a.id.localeCompare(b.id,"uk",{numeric:true})).map(r=>r.name),...(st.subdistricts?.[hid]||[])])];
  for(const c of cols){
   const[k,,kind,src]=c;
   if(kind==="sel"){
    if(src==="hromady") opts[k]=merge([["oblast","Обласні та всеукраїнські органи (oblast)"],...(await all("hromady")).map(g=>[g.id,g.name])],[]);
-   else if(src==="regions") opts[k]=(await all("regions")).map(r=>[r.id,r.name]);
+   else if(src==="regions") opts[k]=(await all("regions")).filter(r=>!CITY_ID.test(r.id)).map(r=>[r.id,r.name]);
    else if(src==="cats") opts[k]=merge(CATS.map(x=>[x,x]),rows.map(r=>r.cat));
    else opts[k]=merge(LEVELS,rows.map(r=>r.level));
   }
@@ -78,6 +87,7 @@ async function table(t){
  const delAll=async()=>{if(!confirm(`Видалити ВСІ записи таблиці «${title}»? Це не можна скасувати.`)||!confirm("Остаточно? Усі рядки буде стерто."))return;ok(await db.from(t).delete().not("id","is",null));table(t)};
  const dls=Object.entries(lists).map(([k,vals])=>h("datalist",{id:"dl-"+t+"-"+k},vals.map(x=>h("option",{value:x}))));
  main.replaceChildren(h("div",{className:"bar",style:"flex-wrap:wrap"},h("button",{textContent:"Зберегти",onclick:save}),h("button",{className:"ghost",textContent:"Додати",onclick:add}),
+   t==="regions"?h("button",{className:"ghost",textContent:"+ Райони трьох міст",onclick:addCityDistricts}):"",
    h("button",{className:"ghost",textContent:"Імпорт CSV",onclick:()=>file.click()}),h("button",{className:"ghost",textContent:"Видалити всі",onclick:delAll}),find,file),
   ...dls,
   h("div",{className:"wrap"},h("table",{},h("thead",{},h("tr",{},cols.map(c=>h("th",{},c[1])),h("th"))),body)))}

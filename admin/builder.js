@@ -49,7 +49,7 @@ async function design(){
  // Ключі: "root" — головна; "r:<район>"; "h:<громада>"; "d:<громада>|<підрайон>"
  async function structSection(){
   const st=v.structure??={}; st.subdistricts??={}; st.hidden??={}; st.text??={};
-  const[regs,hroms]=await Promise.all([all("regions"),all("hromady")]);
+  const[allRegs,hroms]=await Promise.all([all("regions"),all("hromady")]),regs=allRegs.filter(r=>!CITY_ID.test(r.id));
   const ctl=(key,label)=>h("label",{style:"display:flex;gap:6px;align-items:center"},
    h("input",{type:"checkbox",checked:!st.hidden[key],style:"width:auto;min-width:0",onchange:e=>{if(e.target.checked)delete st.hidden[key];else st.hidden[key]=true;change()}}),label);
   const txt=(key,ph)=>h("textarea",{rows:2,value:st.text[key]||"",placeholder:ph,style:"width:100%;box-sizing:border-box",oninput:e=>{st.text[key]=e.target.value;change()}});
