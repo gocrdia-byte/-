@@ -43,6 +43,16 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
+      - name: Підписати APK постійним ключем
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/apk.jks"
+          TOOL=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -n 1)
+          $TOOL sign --ks "$RUNNER_TEMP/apk.jks" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" android/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Зберегти APK для тестування
         uses: actions/upload-artifact@v4
         with:
@@ -203,10 +213,16 @@ jobs:
       - name: Налаштувати GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Підготувати веб-версію з папки www
+      - name: Зібрати сайт (додаток і адмінпанель)
+        run: |
+          mkdir site
+          cp -r www/. site/
+          cp -r www admin site/
+
+      - name: Підготувати веб-версію
         uses: actions/upload-pages-artifact@v3
         with:
-          path: www
+          path: site
 
       - name: Опублікувати веб-версію
         id: deployment
