@@ -25,6 +25,8 @@ async function importCsv(t,cols,f){
  for(let i=0;i<items.length;i+=500)ok(await db.from(t).insert(items.slice(i,i+500)));
  alert("Імпортовано рядків: "+items.length);table(t);
 }
+// додає до списку значення, які вже є в таблиці, щоб вони не показувалися як «немає в списку»
+function merge(base,vals){const m=new Map(base);for(const x of vals)if(x&&!m.has(x))m.set(x,x);return [...m]}
 async function table(t){
  const[title,,cols]=T[t], rows=await all(t), changed=new Map(), body=h("tbody");
  dirty=false;
@@ -33,7 +35,12 @@ async function table(t){
  const subsOf=hid=>st.subdistricts?.[hid]||[];
  for(const c of cols){
   const[k,,kind,src]=c;
-  if(kind==="sel") opts[k]=src==="hromady"?(await all("hromady")).map(g=>[g.id,g.name]):src==="regions"?(await all("regions")).map(r=>[r.id,r.name]):src==="cats"?CATS.map(x=>[x,x]):LEVELS;
+  if(kind==="sel"){
+   if(src==="hromady") opts[k]=merge([["oblast","Обласні та всеукраїнські органи (oblast)"],...(await all("hromady")).map(g=>[g.id,g.name])],[]);
+   else if(src==="regions") opts[k]=(await all("regions")).map(r=>[r.id,r.name]);
+   else if(src==="cats") opts[k]=merge(CATS.map(x=>[x,x]),rows.map(r=>r.cat));
+   else opts[k]=merge(LEVELS,rows.map(r=>r.level));
+  }
   if(kind==="list") lists[k]=[...new Set(rows.map(r=>r[k]).filter(Boolean))].sort();
  }
  const mark=(row,tr)=>{changed.set(row,tr);tr.className="dirty";dirty=true};
