@@ -22,29 +22,69 @@
   const bar = document.body.appendChild(document.createElement("marquee"));
   const view = document.getElementById("view");
   const top = document.createElement("div"), bottom = document.createElement("div");
-  view.before(top); view.after(bottom);
+  const foot = document.createElement("div");
+  view.before(top); view.after(bottom); q("footer.legal").append(foot);
   const base = TABS.slice(), origRender = renderTabs, q = s => document.querySelector(s);
   const defaults = [q(".ttl .t").innerHTML, q(".ttl .s").textContent, q(".tile img")?.src];
   let cfg = {};
   const safe = u => /^(https?:|tel:|mailto:|data:image\/)/i.test(u || "") ? u : "";
   function block(b) {
     const el = (t, p) => Object.assign(document.createElement(t), p);
+    if (b.type === "partner") {
+      const a = el("a", { target: "_blank", rel: "noopener", style: "display:block;text-decoration:none;color:#2B0B6F;font-weight:700" });
+      if (safe(b.url)) a.href = b.url;
+      const src = b.img?.startsWith("partners/") ? b.img : safe(b.img);
+      if (src) a.append(el("img", { src, alt: b.text || "", style: "max-width:100%;height:auto;background:#fff;border-radius:10px" }));
+      a.append(el("div", { textContent: b.text || "" }));
+      return a;
+    }
     if (b.type === "heading") return el("h2", { textContent: b.text || "" });
-    if (b.type === "image") return el("img", { src: safe(b.url), alt: b.text || "", style: "width:100%;border-radius:10px;display:block;margin:8px 0" });
+    if (b.type === "image") return el("img", { src: safe(b.img || b.url), alt: b.text || "", style: "width:100%;border-radius:10px;display:block;margin:8px 0" });
     if (b.type === "button") return el("a", { className: "btn", textContent: b.text || "", href: safe(b.url), target: "_blank", rel: "noopener", style: "display:block;text-align:center;margin:8px 0" });
     return el("div", { className: b.type === "card" ? "card" : "", textContent: b.text || "", style: "white-space:pre-wrap;margin:8px 0" });
   }
+  function item(b) {
+    const box = document.createElement("div"), side = b.align || "center";
+    box.style.cssText = "box-sizing:border-box;padding:4px;width:" + (b.w || 100) + "%;text-align:" + side +
+      ";margin-left:" + (side === "left" ? "0" : "auto") + ";margin-right:" + (side === "right" ? "0" : "auto");
+    box.append(block(b));
+    if (preview) {
+      const i = cfg.blocks.indexOf(b);
+      box.dataset.i = i; box.draggable = true; box.style.cursor = "move"; box.style.outline = "1px dashed #6A3FD1";
+      box.firstChild.style.pointerEvents = "none";
+      box.ondragstart = e => e.dataTransfer.setData("text", String(i));
+      box.onclick = () => parent.postMessage({ select: i }, location.origin);
+    }
+    return box;
+  }
   function blocks() {
-    const list = state.docId ? [] : (cfg.blocks || []).filter(b => b.tab === state.tab);
-    for (const [box, pos] of [[top, "top"], [bottom, "bottom"]]) {
-      box.style.padding = list.length ? "0 16px" : "0";
-      box.replaceChildren(...list.filter(b => (b.pos || "bottom") === pos).map(block));
+    const list = state.docId ? [] : (cfg.blocks || []).filter(b => b.tab === state.tab || b.tab === "*");
+    for (const [zone, pos] of [[top, "top"], [bottom, "bottom"], [foot, "footer"]]) {
+      const own = list.filter(b => (b.pos || "bottom") === pos);
+      zone.style.cssText = "display:flex;flex-wrap:wrap;align-items:center" + (pos !== "footer" && own.length ? ";padding:0 16px" : "") +
+        (preview ? ";min-height:44px;border:2px dashed #FF5B7F;margin:4px" : "");
+      zone.replaceChildren(...own.map(item));
+      if (pos === "footer" && own.some(b => b.type === "partner")) {
+        const t = document.createElement("div"); t.textContent = cfg.partnersTitle || ""; t.style.cssText = "width:100%;font-weight:700;color:#2B0B6F";
+        zone.prepend(t);
+      }
+      if (preview) {
+        zone.ondragover = e => e.preventDefault();
+        zone.ondrop = e => {
+          e.preventDefault();
+          const r = zone.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, target = e.target.closest("[data-i]");
+          parent.postMessage({ move: { from: +e.dataTransfer.getData("text"), before: target ? +target.dataset.i : null, pos, align: x < 0.33 ? "left" : x > 0.67 ? "right" : "center" } }, location.origin);
+        };
+      }
     }
     if (String(state.tab).startsWith("c_")) queueMicrotask(() => view.replaceChildren());
   }
   renderTabs = () => { origRender(); blocks(); };
   async function apply(v) {
     cfg = v;
+    if (q(".partners")) q(".partners").style.display = v.seeded ? "none" : "";
+    q(".tile").parentElement.style.flexDirection = v.logoSide === "right" ? "row-reverse" : "";
+    bar.setAttribute("scrollamount", v.tickerSpeed || 6);
     const list = v.tabs ? v.tabs.filter(t => t.on).map(t => { const b = base.find(x => x[0] === t.id); return (b || t.id.startsWith("c_")) && [t.id, t.label, (b || base[4])[2]]; }).filter(Boolean) : base;
     TABS.splice(0, TABS.length, ...list);
     if (v.title) q(".ttl .t").textContent = v.title; else q(".ttl .t").innerHTML = defaults[0];
