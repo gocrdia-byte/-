@@ -59,13 +59,29 @@ async function table(t){
   if(kind==="list") lists[k]=[...new Set(rows.map(r=>r[k]).filter(Boolean))].sort();
  }
  const mark=(row,tr)=>{changed.set(row,tr);tr.className="dirty";dirty=true};
+ // Райони плашками: можна обрати кілька або всі; зберігаються в одному полі через «; »
+ const chips=(row,tr,k)=>{
+  const box=h("div",{style:"display:flex;flex-wrap:wrap;gap:4px;min-width:260px"});
+  const draw=()=>{
+   const sel=String(row[k]||"").split(";").map(x=>x.trim()).filter(Boolean), list=[...new Set([...subsOf(row.hromada_id),...sel])];
+   if(!list.length)return box.replaceChildren("Не застосовується");
+   const set=v=>{row[k]=list.filter(x=>v.includes(x)).join("; ");mark(row,tr);draw()};
+   const chip=(text,on,fn)=>h("button",{type:"button",className:on?"":"ghost",textContent:(on?"✓ ":"")+text,onclick:fn,style:"border-radius:20px;padding:4px 10px;font-size:12px"});
+   const full=list.every(x=>sel.includes(x));
+   box.replaceChildren(chip("Усі райони",full,()=>set(full?[]:list)),
+    ...list.map(x=>chip(x,sel.includes(x),()=>set(sel.includes(x)?sel.filter(y=>y!==x):[...sel,x]))),
+    h("input",{type:"hidden",value:row[k]||""}));
+  };
+  draw();return box;
+ };
  const field=(row,tr,c,redraw)=>{
   const[k,,kind]=c;
-  if(kind==="sel"||kind==="sub"){
-   const list=kind==="sub"?subsOf(row.hromada_id).map(x=>[x,x]):opts[k];
-   const cur=row[k]??"", none=kind==="sub"&&!list.length, items=[["",none?"Не застосовується":"— не вказано —"],...list];
+  if(kind==="sub")return chips(row,tr,k);
+  if(kind==="sel"){
+   const list=opts[k];
+   const cur=row[k]??"", items=[["","— не вказано —"],...list];
    if(cur&&!items.some(x=>x[0]===cur))items.push([cur,cur+" (немає в списку)"]);
-   return h("select",{disabled:none&&!cur,onchange:e=>{row[k]=e.target.value;mark(row,tr);if(k==="hromada_id"){row.district="";redraw()}}},
+   return h("select",{onchange:e=>{row[k]=e.target.value;mark(row,tr);if(k==="hromada_id"){row.district="";redraw()}}},
     items.map(([v,l])=>h("option",{value:v,textContent:l,selected:v===cur})));
   }
   const el=h("input",{value:row[k]??"",oninput:e=>{row[k]=e.target.value;mark(row,tr)}});
