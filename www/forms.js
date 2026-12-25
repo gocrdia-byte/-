@@ -87,7 +87,7 @@ function fsHromadaCtx() {
 function fsContacts(cats) {
   const ctx = fsHromadaCtx();
   if (!ctx) return [];
-  return ctx.hromada.contacts.filter(c => cats.includes(groupOf(c.cat)) && (!c.district || c.district === FS.district));
+  return ctx.hromada.contacts.filter(c => cats.includes(groupOf(c.cat)) && (!c.district || inDistrict(c, FS.district)));
 }
 // Заклади для вибору в етапі 2: усі контакти громади (і району, якщо обрано),
 // крім поліції та служби у справах дітей. Категорія не відсікає заклад.
@@ -96,12 +96,12 @@ function fsInstitutions() {
   if (!ctx) return [];
   return ctx.hromada.contacts.filter(c =>
     !["Поліція", "Служба у справах дітей", "Екстрене реагування"].includes(groupOf(c.cat)) &&
-    (!c.district || c.district === FS.district));
+    (!c.district || inDistrict(c, FS.district)));
 }
 function fsDistricts() {
   const ctx = fsHromadaCtx();
   if (!ctx) return [];
-  return [...new Set(ctx.hromada.contacts.map(c => c.district).filter(Boolean))];
+  return [...new Set(ctx.hromada.contacts.flatMap(c => dl(c.district)))];
 }
 function fsInstitutionName() {
   if (FS.instId === "other") return FS.instOther.trim();
@@ -482,7 +482,7 @@ function fsThanksCard(c) {
 function fsThanksView(v) {
   const t = FS.thanks || {};
   const g = fsFindHromada(t.hromadaId);
-  const all = g ? g.contacts.filter(c => !c.district || c.district === t.district) : [];
+  const all = g ? g.contacts.filter(c => !c.district || inDistrict(c, t.district)) : [];
   const services = all.filter(c => ["Поліція", "Служба у справах дітей"].includes(groupOf(c.cat)) && (c.phone || c.email));
   const inst = t.instName ? all.find(c => c.name === t.instName && (c.phone || c.email)) : null;
   const kids = [

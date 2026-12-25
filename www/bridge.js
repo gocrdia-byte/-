@@ -107,8 +107,8 @@
       at.key = pageKey();
       const g = DATA.regions.flatMap(r => r.hromady).find(x => x.id === hromada);
       if (g) {
-        const pool = g.contacts.filter(c => district ? c.district === district : !c.district);
-        const all = [...new Set([...(g.city || []), ...((structOf().subdistricts || {})[g.id] || []), ...g.contacts.map(c => c.district).filter(Boolean)])];
+        const pool = g.contacts.filter(c => district ? inDistrict(c, district) : !dl(c.district).length);
+        const all = [...new Set([...(g.city || []), ...((structOf().subdistricts || {})[g.id] || []), ...g.contacts.flatMap(c => dl(c.district))])];
         at.hid = g.id;
         at.subs = district ? [] : all;
         at.cats = [...MAIN_CATS, ...(!district && subdistricts(g).length ? ["__districts"] : FOLDER_CATS)];
