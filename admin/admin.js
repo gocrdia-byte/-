@@ -125,8 +125,6 @@ function login(){const n=h("input",{placeholder:"ПІБ (для реєстрац
 async function start(){const{data:{session}}=await db.auth.getSession();$("#out").hidden=!session;nav.replaceChildren();if(!session)return login();
  me=ok(await db.from("profiles").select("*").eq("id",session.user.id).single());
  if(me.status!="approved")return main.replaceChildren(h("p",{},me.status=="blocked"?"Доступ заблоковано.":"Ваша заявка очікує схвалення адміністратора."));
- async function appeals(){const d=ok(await db.from("appeals").select("*").order("id",{ascending:false}).limit(300));
- document.getElementById("main").replaceChildren(h("h2",{textContent:"Звернення дітей"}),...(d.length?d.map(a=>h("div",{style:"background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px;margin:8px 0;white-space:pre-wrap",textContent:new Date(a.created_at).toLocaleString("uk-UA")+"\n"+a.message+"\nДе: "+(a.place||"—")+"\nЗв’язок: "+(a.contact||"—")})):[h("p",{textContent:"Звернень немає."})]));}
- const pages=[...(me.role=="admin"?[["Звернення",appeals]]:[]),...Object.keys(T).map(k=>[T[k][0],()=>table(k)]),["Конструктор",design],...(me.role=="admin"?[["Користувачі",users],["Журнал дій",journal]]:[])];
+ const pages=[...Object.keys(T).map(k=>[T[k][0],()=>table(k)]),["Конструктор",design],...(me.role=="admin"?[["Користувачі",users],["Журнал дій",journal]]:[])];
  nav.append(...pages.map(([l,f])=>h("button",{className:"ghost",textContent:l,onclick:e=>{if(dirty&&!confirm("Є незбережені зміни. Перейти?"))return;dirty=false;for(const b of nav.children)b.className="ghost";e.target.className="on";f()}})));nav.firstChild.click()}
 $("#out").onclick=async()=>{await db.auth.signOut();start()};onbeforeunload=e=>{if(dirty)e.preventDefault()};start();
