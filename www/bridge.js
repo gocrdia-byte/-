@@ -19,12 +19,13 @@
   loadFamily_ = async () => { try { return (await all("family_forms")).map(x => ({ name: x.name, desc: x.description || "", note: x.note || "" })); } catch (e) { return null; } };
 
   const preview = new URLSearchParams(location.search).has("preview");
+  const q = s => document.querySelector(s);
   const bar = document.body.appendChild(document.createElement("marquee"));
   const view = document.getElementById("view");
   const top = document.createElement("div"), bottom = document.createElement("div");
   const foot = document.createElement("div"); foot.className = "zone-foot";
   view.before(top); view.after(bottom); q("footer.legal").append(foot);
-  const base = TABS.slice(), origRender = renderTabs, q = s => document.querySelector(s);
+  const base = TABS.slice(), origRender = renderTabs;
   const defaults = [q(".ttl .t").innerHTML, q(".ttl .s").textContent, q(".tile img")?.src];
   let cfg = {};
   const safe = u => /^(https?:|tel:|mailto:|data:image\/)/i.test(u || "") ? u : "";
@@ -57,8 +58,9 @@
     }
     return box;
   }
+  const screen = () => [state.tab, state.region, state.hromada, state.district, state.cat, state.chapter, state.algRole, state.npaTopic, state.oblast || ""].filter(Boolean).join("/");
   function blocks() {
-    const list = state.docId ? [] : (cfg.blocks || []).filter(b => b.tab === state.tab || b.tab === "*");
+    const list = state.docId ? [] : (cfg.blocks || []).filter(b => (b.tab === state.tab || b.tab === "*") && (!b.screen || b.screen === screen()));
     for (const [zone, pos] of [[top, "top"], [bottom, "bottom"], [foot, "footer"]]) {
       const own = list.filter(b => (b.pos || "bottom") === pos);
       zone.style.cssText = "display:flex;flex-wrap:wrap;align-items:center" + (pos !== "footer" && own.length ? ";padding:0 16px" : "") +
@@ -102,7 +104,7 @@
     const found = texts();
     if (!preview) return;
     const { tab, region, hromada, district, cat } = state;
-    const at = { tab, texts: found };
+    const at = { tab, texts: found, screen: screen(), title: view.querySelector("h2")?.textContent || "" };
     if (tab === "sub" && DATA && !state.oblast && !cat) {
       at.key = pageKey();
       const g = DATA.regions.flatMap(r => r.hromady).find(x => x.id === hromada);
