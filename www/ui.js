@@ -15,6 +15,8 @@
   .kform :is(textarea,input){width:100%;box-sizing:border-box;border:1px solid #CFC7EC;border-radius:14px;padding:12px;margin:6px 0 12px;font:inherit}
   .art{white-space:pre-wrap;line-height:1.6}.art+img,.photo{max-width:100%;border-radius:18px}`));
 
+  // Звернення дітей ідуть у базу САЙТУ Спілки
+  const SITE = supabase.createClient("https://pqcuarqgwzmjpnxespvy.supabase.co", "sb_publishable_8ST0o1owRX51wXxuH-nBVw_tPP7oevG", { auth: { persistSession: false, autoRefreshToken: false, storageKey: "csi-site" } });
   const view = () => document.getElementById("view");
   const show = (...x) => { view().replaceChildren(...x.filter(Boolean)); scrollTo(0, 0); };
   const safe = u => /^https?:\/\//i.test(u || "") ? u : "";
@@ -47,7 +49,7 @@
     const send = h("button", { class: "kid", onclick: async () => {
       if (msg.value.trim().length < 5) return out.textContent = "Напиши хоча б кілька слів.";
       send.disabled = true;
-      const { error } = await db.from("appeals").insert({ message: msg.value.trim(), place: place.value.trim(), contact: contact.value.trim() });
+      const { error } = await SITE.from("child_appeals").insert({ message: msg.value.trim(), place: place.value.trim(), contact: contact.value.trim() });
       send.disabled = !error;
       out.textContent = error ? "Не вдалося надіслати. Зателефонуй 116 111 або 102." : "Повідомлення надіслано. Якщо тобі загрожує небезпека зараз — телефонуй 102 або 112.";
       if (!error) msg.value = place.value = contact.value = "";
