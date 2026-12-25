@@ -134,13 +134,23 @@
     bar.textContent = text || "";
     const show = v.tickerOn !== false && !!text, up = v.tickerPos === "top";
     bar.style.cssText = "background:#2B0B6F;color:#fff;padding:7px 0;left:0;right:0;z-index:50;border:0 solid #FF5B7F;display:" + (show ? "block" : "none") +
-      (up ? ";position:sticky;top:0;border-bottom-width:3px" : ";position:fixed;bottom:0;border-top-width:3px");
+      (up ? ";position:sticky;top:0;border-bottom-width:3px" : ";position:fixed;border-top-width:3px");
     if (up) document.body.prepend(bar); else document.body.append(bar);
     document.body.style.paddingBottom = show && !up ? "44px" : "";
     renderTabs();
+    placeTicker();
     if (state.tab === "sub" && typeof render === "function") render();
     report();
   }
+  // Нижня стрічка стає НАД меню вкладок (телефон), а на широкому екрані — біля нижнього краю
+  function placeTicker() {
+    if (bar.style.position !== "fixed") return;
+    const t = document.getElementById("tabs"), over = getComputedStyle(t).position === "fixed";
+    bar.style.bottom = (over ? t.offsetHeight : 0) + "px";
+    bar.style.paddingBottom = over ? "7px" : "calc(7px + env(safe-area-inset-bottom, 0px))";
+  }
+  addEventListener("resize", placeTicker);
+  new ResizeObserver(placeTicker).observe(document.getElementById("tabs"));
   async function refresh() {
     if (preview) return;
     let v;
