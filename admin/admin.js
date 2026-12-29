@@ -125,6 +125,16 @@ function login(){const n=h("input",{placeholder:"ПІБ (для реєстрац
 async function start(){const{data:{session}}=await db.auth.getSession();$("#out").hidden=!session;nav.replaceChildren();if(!session)return login();
  me=ok(await db.from("profiles").select("*").eq("id",session.user.id).single());
  if(me.status!="approved")return main.replaceChildren(h("p",{},me.status=="blocked"?"Доступ заблоковано.":"Ваша заявка очікує схвалення адміністратора."));
- const pages=[...Object.keys(T).map(k=>[T[k][0],()=>table(k)]),["Конструктор",design],...(me.role=="admin"?[["Користувачі",users],["Журнал дій",journal]]:[])];
+ async function proposals(){
+ const P=ok(await db.from("ai_proposals").select("*").eq("status","new").order("id")),S=ok(await db.from("ai_sources").select("*").is("confirmed",null)),C=ok(await db.from("contacts").select("id,name"));
+ const box=(...x)=>h("div",{style:"background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px;margin:8px 0"},...x);
+ const link=u=>h("a",{href:/^https?:/.test(u)?u:"#",target:"_blank",rel:"noopener",textContent:u});
+ const btn=(t,fn)=>h("button",{type:"button",textContent:t,style:"margin:6px 6px 0 0",onclick:async()=>{ok(await fn());proposals()}});
+ const set=(t,id,k,v)=>db.from(t).update({[k]:v}).eq(t=="ai_sources"?"hromada_id":"id",id);
+ document.getElementById("main").replaceChildren(h("h2",{textContent:"Пропозиції помічника"}),
+  ...S.map(s=>box(h("b",{textContent:"Це офіційний сайт? "+(s.title||"")}),h("div",{},link(s.url)),btn("Так",()=>set("ai_sources",s.hromada_id,"confirmed",true)),btn("Ні",()=>set("ai_sources",s.hromada_id,"confirmed",false)))),
+  ...P.map(p=>{const inp=h("input",{value:p.new_value,style:"width:100%"});return box(h("b",{textContent:(C.find(c=>c.id==p.contact_id)||{}).name||"Контакт"}),h("div",{textContent:(p.field=="phone"?"Телефон":"Email")+": було «"+(p.old_value||"—")+"» → стало:"}),inp,h("small",{textContent:p.snippet}),h("div",{},link(p.source_url)),btn("Прийняти",()=>db.rpc("ai_accept",{pid:p.id,val:inp.value.trim()})),btn("Відхилити",()=>set("ai_proposals",p.id,"status","rejected")))}),
+  ...(S.length+P.length?[]:[h("p",{textContent:"Нових пропозицій немає."})]));}
+ const pages=[...(me.role=="admin"?[["Пропозиції",proposals]]:[]),...Object.keys(T).map(k=>[T[k][0],()=>table(k)]),["Конструктор",design],...(me.role=="admin"?[["Користувачі",users],["Журнал дій",journal]]:[])];
  nav.append(...pages.map(([l,f])=>h("button",{className:"ghost",textContent:l,onclick:e=>{if(dirty&&!confirm("Є незбережені зміни. Перейти?"))return;dirty=false;for(const b of nav.children)b.className="ghost";e.target.className="on";f()}})));nav.firstChild.click()}
 $("#out").onclick=async()=>{await db.auth.signOut();start()};onbeforeunload=e=>{if(dirty)e.preventDefault()};start();
