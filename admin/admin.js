@@ -126,12 +126,16 @@ async function start(){const{data:{session}}=await db.auth.getSession();$("#out"
  me=ok(await db.from("profiles").select("*").eq("id",session.user.id).single());
  if(me.status!="approved")return main.replaceChildren(h("p",{},me.status=="blocked"?"Доступ заблоковано.":"Ваша заявка очікує схвалення адміністратора."));
  async function proposals(){
- const P=ok(await db.from("ai_proposals").select("*").eq("status","new").order("id")),S=ok(await db.from("ai_sources").select("*").is("confirmed",null)),C=ok(await db.from("contacts").select("id,name"));
+ main.replaceChildren("Завантаження…");
+ const P=ok(await db.from("ai_proposals").select("*").eq("status","new").order("id")),S=ok(await db.from("ai_sources").select("*").is("confirmed",null)),C=ok(await db.from("contacts").select("id,name")),G=ok(await db.from("ai_settings").select("*").single());
+ const cfg=v=>db.from("ai_settings").update(v).eq("id",1);
+ const often=h("select",{onchange:async()=>ok(await cfg({every_hours:+often.value}))},...[[0,"Лише вручну"],[12,"Двічі на день"],[24,"Щодня"],[84,"Двічі на тиждень"],[168,"Щотижня"]].map(([v,t])=>h("option",{value:v,textContent:t,selected:v==G.every_hours})));
  const box=(...x)=>h("div",{style:"background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px;margin:8px 0"},...x);
  const link=u=>h("a",{href:/^https?:/.test(u)?u:"#",target:"_blank",rel:"noopener",textContent:u});
  const btn=(t,fn)=>h("button",{type:"button",textContent:t,style:"margin:6px 6px 0 0",onclick:async()=>{ok(await fn());proposals()}});
  const set=(t,id,k,v)=>db.from(t).update({[k]:v}).eq(t=="ai_sources"?"hromada_id":"id",id);
- document.getElementById("main").replaceChildren(h("h2",{textContent:"Пропозиції помічника"}),
+ main.replaceChildren(h("h2",{textContent:"Пропозиції помічника"}),
+  box(h("b",{textContent:"Як часто перевіряти: "}),often,h("div",{textContent:"Остання перевірка: "+(G.last_run?new Date(G.last_run).toLocaleString("uk-UA"):"ще не було")+(G.run_now?" · запуск у черзі (протягом години)":"")}),btn("Запустити зараз",()=>cfg({run_now:true})),btn("Оновити",async()=>({})),h("pre",{textContent:G.report||"",style:"white-space:pre-wrap;max-height:220px;overflow:auto"})),
   ...S.map(s=>box(h("b",{textContent:"Це офіційний сайт? "+(s.title||"")}),h("div",{},link(s.url)),btn("Так",()=>set("ai_sources",s.hromada_id,"confirmed",true)),btn("Ні",()=>set("ai_sources",s.hromada_id,"confirmed",false)))),
   ...P.map(p=>{const inp=h("input",{value:p.new_value,style:"width:100%"});return box(h("b",{textContent:(C.find(c=>c.id==p.contact_id)||{}).name||"Контакт"}),h("div",{textContent:(p.field=="phone"?"Телефон":"Email")+": було «"+(p.old_value||"—")+"» → стало:"}),inp,h("small",{textContent:p.snippet}),h("div",{},link(p.source_url)),btn("Прийняти",()=>db.rpc("ai_accept",{pid:p.id,val:inp.value.trim()})),btn("Відхилити",()=>set("ai_proposals",p.id,"status","rejected")))}),
   ...(S.length+P.length?[]:[h("p",{textContent:"Нових пропозицій немає."})]));}
