@@ -1,11 +1,22 @@
 """Помічник, етап 1 (без ШІ): знаходить сайти громад і порівнює контакти."""
-import json, re, time, pathlib, requests
+import json, os, re, sys, time, pathlib, requests
 from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
 from ddgs import DDGS
 
 HERE = pathlib.Path(__file__).parent
-S = json.loads((HERE / "settings.json").read_text(encoding="utf-8-sig"))
+if os.environ.get("AI_TOKEN"):  # запуск на GitHub: адреса й публічний ключ із config.js
+    cfg = (HERE.parent / "www" / "config.js").read_text(encoding="utf-8")
+    S = {"url": re.search(r"https://[a-z0-9]+\.supabase\.co", cfg).group(),
+         "key": re.search(r"""["'](sb_publishable_[^"']+|eyJ[^"']+)["']""", cfg).group(1),
+         "token": os.environ["AI_TOKEN"].strip()}
+else:
+    S = json.loads((HERE / "settings.json").read_text(encoding="utf-8-sig"))
+LOG = []
+
+def say(*a):
+    LOG.append(" ".join(str(x) for x in a))
+    print(LOG[-1], flush=True)
 H = {"apikey": S["key"]}
 PHONE = re.compile(r"(?<!\d)(?:\+?38)?[\s(\-]*0(?:[\s()\-]*\d){9}(?!\d)")
 MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -87,6 +98,8 @@ def compare(contact, pages):
     return found
 
 def main():
+    if "--scheduled" in sys.argv and not rpc("ai_due"):
+        return print("Ще не час")
     names = {g["id"]: g["name"] for g in api("hromady?select=id,name")}
     contacts = api("contacts?select=id,hromada_id,name,cat,phone,email&limit=5000")
     sources = {s["hromada_id"]: s for s in rpc("ai_list_sources")}
@@ -96,13 +109,14 @@ def main():
             if not src:
                 hit = find_site(name)
                 if not hit:
-                    print("Сайт не знайдено:", name)
+                    say("Сайт не знайдено:", name)
                     continue
                 url, title, sure = hit
                 rpc("ai_save_source", hid=hid, u=url, ttl=title, sure=sure)
                 src = {"url": url, "confirmed": sure or None}
                 time.sleep(3)
             if src["confirmed"] is not True or not official(src["url"]):
+                say(name, "— сайт не підтверджено" if src["confirmed"] is None else "— сайт відхилено")
                 continue
             pages = crawl(src["url"])
             count = 0
@@ -111,9 +125,11 @@ def main():
                     for field, old, new, url, part in compare(c, pages):
                         rpc("ai_propose", cid=c["id"], f=field, o=old, n=new, u=url, s=part)
                         count += 1
-            print(f"{name}: сторінок {len(pages)}, розбіжностей {count}")
+            say(f"{name}: сторінок {len(pages)}, розбіжностей {count}")
         except Exception as e:
-            print(name, "— помилка:", e)
+            say(name, "— помилка:", e)
+        rpc("ai_report", txt="\n".join(LOG[::-1]))
+    rpc("ai_report", txt="Завершено.\n" + "\n".join(LOG))
 
 if __name__ == "__main__":
     main()
